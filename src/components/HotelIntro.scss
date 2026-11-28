@@ -1,0 +1,169 @@
+@import '../styles/variables';
+
+.hotel-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: linear-gradient(145deg, #00235e 0%, #003b95 55%, #0057b8 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  overflow: hidden;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.45s;
+
+  &--fade-out {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.preloader-backdrop-pattern {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+
+.preloader-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 440px;
+  width: 90%;
+  padding: 2.5rem 2.25rem;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: $radius-xl;
+  box-shadow: 0 24px 48px rgba(0, 18, 51, 0.35);
+  animation: cardAppear 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cardAppear {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.preloader-crest {
+  margin-bottom: 1.15rem;
+
+  .crest-badge {
+    width: 68px;
+    height: 68px;
+    border-radius: $radius-lg;
+    background: #ffffff;
+    color: #003b95;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2), 0 0 0 4px rgba(255, 183, 0, 0.35);
+  }
+}
+
+.preloader-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-bottom: 1.15rem;
+
+  .star-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: scale(0.9);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    &--lit {
+      transform: scale(1.12);
+      filter: drop-shadow(0 2px 6px rgba(255, 183, 0, 0.5));
+    }
+  }
+}
+
+.preloader-brand {
+  margin-bottom: 1.75rem;
+
+  .brand-eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: #ffd200;
+    margin-bottom: 0.35rem;
+  }
+
+  .brand-title {
+    font-size: 1.85rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    line-height: 1.15;
+    margin-bottom: 0.35rem;
+
+    .gold-dot {
+      color: #ffb700;
+    }
+  }
+
+  .brand-subtitle {
+    font-size: 0.82rem;
+    color: #dbeafe;
+    font-weight: 500;
+  }
+}
+
+.preloader-progress {
+  width: 100%;
+
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: $radius-full;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: #ffb700;
+    border-radius: $radius-full;
+    transition: width 0.12s ease-out;
+  }
+
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.6rem;
+    font-size: 0.76rem;
+
+    .progress-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: #dbeafe;
+      font-weight: 500;
+    }
+
+    .progress-percent {
+      color: #ffb700;
+      font-weight: 800;
+      font-family: monospace;
+      font-size: 0.82rem;
+    }
+  }
+}

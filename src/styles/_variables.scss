@@ -1,0 +1,68 @@
+// Jasny, czysty, ultraczytelny motyw hotelowy (w stylu Booking.com / Airbnb Premium)
+
+$font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+// Tła o wysokim komforcie dla oczu
+$bg-body: #f4f6f9;           // Czyste, jasne tło strony
+$bg-surface: #ffffff;        // Karty, panele, okna modalne (śnieżnobiałe z cieniem)
+$bg-card: #ffffff;           // Wnętrza boksów
+$bg-subtle: #f8fafc;         // Pola formularzy, nagłówki
+$bg-muted: #e9ecef;          // Delikatne obwódki i separatory
+
+// Kolory główne i akcenty
+$primary: #1e3a8a;           // Szlachetny hotelowy granat
+$primary-hover: #172554;
+$accent-blue: #006ce4;       // Znany, zaufany błękit rezerwacyjny (Booking blue)
+$accent-blue-hover: #0057b8;
+$accent-blue-subtle: #ebf3ff;
+
+$accent-gold: #f59e0b;       // Złoto dla ocen i gwiazdek
+$accent-amber: #d97706;
+
+// Czytelny tekst o maksymalnym kontraście
+$text-primary: #111827;      // Prawie czarny, wyraźny tekst nagłówków i treści
+$text-secondary: #374151;    // Czytelny ciemnoszary tekst pomocniczy
+$text-muted: #4b5563;        // Wyraźny szary dla etykiet
+$text-light: #6b7280;        // Drobne opisy
+$text-main: #111827;
+
+// Obramowania (subtelne, ale widoczne)
+$border-subtle: #e5e7eb;
+$border-strong: #d1d5db;
+$border-focus: #006ce4;
+$border-color: #e5e7eb;
+
+// Status colors
+$status-free-bg: #dcfce7;
+$status-free-text: #15803d;
+$status-free-border: #86efac;
+
+$status-pending-bg: #fef3c7;
+$status-pending-text: #b45309;
+$status-pending-border: #fde68a;
+
+$status-occupied-bg: #fee2e2;
+$status-occupied-text: #b91c1c;
+$status-occupied-border: #fca5a5;
+
+$status-checked-in-bg: #dbeafe;
+$status-checked-in-text: #1d4ed8;
+$status-checked-in-border: #93c5fd;
+
+// Cienie
+$shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+$shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
+$shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.08);
+$shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+$shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+
+$radius-sm: 6px;
+$radius-md: 8px;
+$radius-lg: 12px;
+$radius-xl: 16px;
+$radius-full: 9999px;
+
+$secondary: #0d9488;
+$secondary-hover: #0f766e;
+$transition-smooth: all 0.15s ease-in-out;
+$transition: all 0.15s ease-in-out;

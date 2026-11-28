@@ -1,0 +1,59 @@
+# System Rezerwacji Noclegów i Obiektów z Płatnościami Online (Booking) — Frontend SPA
+
+Aplikacja frontendowa (React + Vite + SASS/SCSS) zrealizowana zgodnie z dokumentacją projektową **System Rezerwacji Noclegów i Obiektów z Płatnościami Online (Booking)**.
+
+---
+
+## 🛠 Technologie (Wymagania sprzętowo-programowe)
+- **React 18** (Architektura SPA, Context API, History Routing)
+- **Vite 5** (Bundler i środowisko deweloperskie)
+- **SASS / SCSS** (Modułowe arkusze stylów, zmienne projektowe, pełna responsywność RWD)
+- **REST API & SimpleJWT Client** (`src/services/api.js` — warstwa komunikacji przygotowana pod backend Python / Django REST Framework oraz bazę PostgreSQL 16)
+
+---
+
+## 🔗 Endpointy Aplikacji SPA oraz REST API (Django REST Framework)
+
+### Trasy widoku w przeglądarce (Frontend Routes)
+| Ścieżka URL | Moduł / Widok | Opis |
+| :--- | :--- | :--- |
+| `/` | Moduł Publiczny (Katalog) | Wyszukiwarka wolnych pokoi wg miejscowości, daty zameldowania, wymeldowania, liczby gości i kategorii |
+| `/client/reservations` | Panel Klienta | Podgląd własnych rezerwacji, pobieranie Voucherów PDF i Faktur, anulowanie rezerwacji |
+| `/payment-gateway/:transactionId` | Symulator Bramki Płatniczej | Dedykowana strona autoryzacji płatności online (BLIK, Karta Visa/Mastercard, Szybki przelew PayU) i wysyłki Webhooka |
+| `/booking-confirmation/:code` | Ekran Potwierdzenia | Widok po powrocie z bramki płatności z kodem `#BK-2026-XXXX` i pobraniem Vouchera PDF |
+| `/reception` | Panel Recepcjonisty | Dzienny ruch gości (Check-in / Check-out), kolorystyczny grafik dostępności pokoi, rezerwacje Walk-in, Karty Meldunkowe |
+| `/manager` | Panel Managera | Zarządzanie pokojami i cennikami (CRUD), konta pracowników i role, rejestr transakcji oraz 5 raportów systemowych |
+
+### Endpointy REST API (`src/services/api.js`)
+- `POST /api/auth/token/` — Logowanie i pobranie tokenu JWT (`Authorization: Bearer <token>`)
+- `POST /api/auth/register/` — Rejestracja nowego konta klienta
+- `GET /api/rooms/` — Pobranie i filtrowanie dostępnych pokoi (eliminacja Overbookingu)
+- `POST /api/reservations/` — Utworzenie rezerwacji ze statusem `OCZEKUJE_NA_PLATNOSC` (`201 Created`) i wygenerowanie sesji płatniczej
+- `POST /api/payments/webhook/` — Endpoint odbierający podpisany kryptograficznie Webhook z bramki płatniczej (`COMPLETED` / `FAILED`)
+- `GET /api/reservations/:code/voucher/` — Wygenerowanie Elektronicznego Vouchera Rezerwacyjnego PDF
+- `GET /api/payments/:txId/invoice/` — Wygenerowanie Potwierdzenia Transakcji Płatniczej (Faktura PDF)
+- `GET /api/reception/daily-traffic/` — Raport dziennego ruchu dla recepcji (`v_dzisiejszy_ruch_gosci`)
+- `GET /api/reports/monthly-revenue/` — Miesięczny raport przychodów i płatności online (`v_miesieczne_przychody_i_oblozenie`)
+- `GET /api/reports/occupancy-rate/` — Raport obłożenia obiektu (*Occupancy Rate*)
+- `GET /api/reports/room-ranking/` — Ranking popularności pokoi (`COUNT`, `SUM`, `AVG`, `GROUP BY`)
+- `GET /api/reports/cancellations/` — Raport anulowanych rezerwacji i utraconych przychodów
+
+---
+
+## 🚀 Uruchomienie projektu lokalnie
+
+1. Instalacja zależności:
+```bash
+npm install
+```
+
+2. Uruchomienie serwera deweloperskiego:
+```bash
+npm run dev
+```
+Aplikacja będzie dostępna pod adresem: `http://localhost:3000`
+
+3. Budowanie wersji produkcyjnej:
+```bash
+npm run build
+```

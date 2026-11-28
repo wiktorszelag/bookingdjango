@@ -1,0 +1,222 @@
+@import './variables';
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: $font-main;
+  background-color: $bg-body;
+  color: $text-primary;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+  border: none;
+  background: none;
+  transition: $transition-smooth;
+}
+
+input, select, textarea {
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: $text-primary;
+  background-color: #ffffff;
+  border: 1px solid $border-strong;
+
+  &::placeholder {
+    color: #9ca3af;
+  }
+
+  option {
+    background-color: #ffffff;
+    color: $text-primary;
+  }
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+// Badges
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: $radius-full;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+
+  &--free {
+    background-color: $status-free-bg;
+    color: $status-free-text;
+    border: 1px solid $status-free-border;
+  }
+
+  &--occupied {
+    background-color: $status-occupied-bg;
+    color: $status-occupied-text;
+    border: 1px solid $status-occupied-border;
+  }
+
+  &--pending {
+    background-color: $status-pending-bg;
+    color: $status-pending-text;
+    border: 1px solid $status-pending-border;
+  }
+
+  &--checked-in {
+    background-color: $status-checked-in-bg;
+    color: $status-checked-in-text;
+    border: 1px solid $status-checked-in-border;
+  }
+
+  &--completed {
+    background-color: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+  }
+
+  &--canceled {
+    background-color: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+}
+
+// Buttons
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: $radius-md;
+  transition: $transition-smooth;
+  white-space: nowrap;
+
+  &--primary {
+    background: $accent-blue;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+
+    &:hover {
+      background: $accent-blue-hover;
+      transform: translateY(-1px);
+      box-shadow: $shadow-md;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+  }
+
+  &--secondary {
+    background: #ffffff;
+    color: $text-primary;
+    border: 1px solid $border-strong;
+
+    &:hover {
+      background: #f9fafb;
+      border-color: #9ca3af;
+    }
+  }
+
+  &--dark {
+    background: $primary;
+    color: #ffffff;
+
+    &:hover {
+      background: $primary-hover;
+    }
+  }
+
+  &--accent {
+    background: #0d9488;
+    color: #ffffff;
+
+    &:hover {
+      background: #0f766e;
+    }
+  }
+
+  &--danger {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+
+    &:hover {
+      background: #fecaca;
+    }
+  }
+
+  &--sm {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+    border-radius: $radius-sm;
+  }
+
+  &--lg {
+    padding: 0.85rem 1.85rem;
+    font-size: 1rem;
+    border-radius: $radius-md;
+  }
+}
+
+// Modal Backdrop & Windows
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.modal-content {
+  background: #ffffff;
+  color: $text-primary;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-xl;
+  max-width: 600px;
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+  position: relative;
+  padding: 2.25rem;
+  animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
