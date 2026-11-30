@@ -2,59 +2,59 @@
 
 $font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-// Tła o wysokim komforcie dla oczu
-$bg-body: #f4f6f9;           // Czyste, jasne tło strony
-$bg-surface: #ffffff;        // Karty, panele, okna modalne (śnieżnobiałe z cieniem)
-$bg-card: #ffffff;           // Wnętrza boksów
-$bg-subtle: #f8fafc;         // Pola formularzy, nagłówki
-$bg-muted: #e9ecef;          // Delikatne obwódki i separatory
+// Tła o wysokim komforcie dla oczu (mapowane na zmienne CSS dla obsługi Light / Dark Mode)
+$bg-body: var(--bg-body);
+$bg-surface: var(--bg-surface);
+$bg-card: var(--bg-card);
+$bg-subtle: var(--bg-subtle);
+$bg-muted: var(--bg-muted);
 
 // Kolory główne i akcenty
-$primary: #1e3a8a;           // Szlachetny hotelowy granat
-$primary-hover: #172554;
-$accent-blue: #006ce4;       // Znany, zaufany błękit rezerwacyjny (Booking blue)
-$accent-blue-hover: #0057b8;
-$accent-blue-subtle: #ebf3ff;
+$primary: var(--primary);
+$primary-hover: var(--primary-hover);
+$accent-blue: var(--accent-blue);
+$accent-blue-hover: var(--accent-blue-hover);
+$accent-blue-subtle: var(--accent-blue-subtle);
 
 $accent-gold: #f59e0b;       // Złoto dla ocen i gwiazdek
 $accent-amber: #d97706;
 
 // Czytelny tekst o maksymalnym kontraście
-$text-primary: #111827;      // Prawie czarny, wyraźny tekst nagłówków i treści
-$text-secondary: #374151;    // Czytelny ciemnoszary tekst pomocniczy
-$text-muted: #4b5563;        // Wyraźny szary dla etykiet
-$text-light: #6b7280;        // Drobne opisy
-$text-main: #111827;
+$text-primary: var(--text-primary);
+$text-secondary: var(--text-secondary);
+$text-muted: var(--text-muted);
+$text-light: var(--text-light);
+$text-main: var(--text-primary);
 
 // Obramowania (subtelne, ale widoczne)
-$border-subtle: #e5e7eb;
-$border-strong: #d1d5db;
+$border-subtle: var(--border-subtle);
+$border-strong: var(--border-strong);
 $border-focus: #006ce4;
-$border-color: #e5e7eb;
+$border-color: var(--border-subtle);
 
 // Status colors
-$status-free-bg: #dcfce7;
-$status-free-text: #15803d;
-$status-free-border: #86efac;
+$status-free-bg: var(--status-free-bg);
+$status-free-text: var(--status-free-text);
+$status-free-border: var(--status-free-border);
 
-$status-pending-bg: #fef3c7;
-$status-pending-text: #b45309;
-$status-pending-border: #fde68a;
+$status-pending-bg: var(--status-pending-bg);
+$status-pending-text: var(--status-pending-text);
+$status-pending-border: var(--status-pending-border);
 
-$status-occupied-bg: #fee2e2;
-$status-occupied-text: #b91c1c;
-$status-occupied-border: #fca5a5;
+$status-occupied-bg: var(--status-occupied-bg);
+$status-occupied-text: var(--status-occupied-text);
+$status-occupied-border: var(--status-occupied-border);
 
-$status-checked-in-bg: #dbeafe;
-$status-checked-in-text: #1d4ed8;
-$status-checked-in-border: #93c5fd;
+$status-checked-in-bg: var(--status-checked-in-bg);
+$status-checked-in-text: var(--status-checked-in-text);
+$status-checked-in-border: var(--status-checked-in-border);
 
 // Cienie
-$shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-$shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
-$shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.08);
-$shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-$shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+$shadow-xs: var(--shadow-xs);
+$shadow-sm: var(--shadow-sm);
+$shadow-md: var(--shadow-md);
+$shadow-lg: var(--shadow-lg);
+$shadow-xl: var(--shadow-xl);
 
 $radius-sm: 6px;
 $radius-md: 8px;

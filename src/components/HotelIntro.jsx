@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Star, Hotel, ShieldCheck } from 'lucide-react';
 import './HotelIntro.scss';
 
+// Ekran ładowania (preloader) z animacją 5 gwiazdek i paskiem postępu przed uruchomieniem aplikacji
 export const HotelIntro = ({ onComplete }) => {
   const [progress, setProgress] = useState(0);
   const [activeStar, setActiveStar] = useState(0);

@@ -253,66 +253,126 @@
 
 .timeline-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 
   th,
   td {
-    padding: 0.7rem;
-    border: 1px solid #e2e8f0;
+    padding: 0.65rem 0.55rem;
+    border-bottom: 1px solid $border-subtle;
+    border-right: 1px solid $border-subtle;
     text-align: center;
     font-size: 0.82rem;
+
+    &:last-child {
+      border-right: none;
+    }
   }
 
   th {
-    background: #f8fafc;
-    color: #334155;
+    background: $bg-subtle;
+    color: $text-secondary;
     font-weight: 700;
 
+    .th-weekday {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: $text-light;
+    }
+
+    .th-date {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+
+    &.th-weekend {
+      background: rgba(245, 158, 11, 0.06);
+    }
+
     &.th-today {
-      background: #eff6ff;
-      border-color: #93c5fd;
-      color: #003b95;
+      background: $accent-blue-subtle;
+      border-bottom: 2px solid $accent-blue;
+      color: $accent-blue;
     }
 
     .today-badge {
-      display: block;
-      font-size: 0.62rem;
-      background: #003b95;
+      display: inline-block;
+      font-size: 0.6rem;
+      background: $accent-blue;
       color: #ffffff;
-      padding: 1px 5px;
-      border-radius: 4px;
-      margin-top: 2px;
+      padding: 2px 6px;
+      border-radius: $radius-full;
+      margin-top: 3px;
+    }
+  }
+
+  .timeline-row {
+    transition: background-color 0.15s ease;
+
+    &:hover td {
+      background-color: rgba(0, 108, 228, 0.04);
     }
   }
 
   .room-col {
     text-align: left;
-    background: #ffffff;
-    color: #0f172a;
+    background: $bg-surface;
+    color: $text-primary;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+
+    &__title {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .room-num-pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: $radius-full;
+      background: $accent-blue-subtle;
+      color: $accent-blue;
+      flex-shrink: 0;
+    }
 
     .category-sub {
       display: block;
       font-size: 0.73rem;
-      color: #64748b;
-      margin-top: 2px;
+      color: $text-light;
+      margin-top: 3px;
     }
   }
 
   .timeline-slot {
-    padding: 0.5rem 0.35rem;
-    border-radius: $radius-sm;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: 100%;
+    padding: 0.48rem 0.55rem;
+    border-radius: $radius-full;
     cursor: pointer;
     font-weight: 700;
-    font-size: 0.75rem;
+    font-size: 0.73rem;
     transition: $transition-smooth;
 
     &:hover {
-      filter: brightness(0.95);
+      transform: translateY(-1px);
+      box-shadow: $shadow-xs;
     }
 
     &--free {
-      background: #dcfce7;
-      color: #15803d;
+      background: $status-free-bg;
+      color: $status-free-text;
+      border: 1px solid $status-free-border;
       border: 1px solid #86efac;
       cursor: default;
     }

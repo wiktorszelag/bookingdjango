@@ -442,12 +442,33 @@
 
       .amenity-chip {
         font-size: 0.74rem;
-        background: #f1f5f9;
+        background: $bg-subtle;
         padding: 0.25rem 0.6rem;
         border-radius: $radius-sm;
-        color: #334155;
+        color: $text-secondary;
         font-weight: 600;
-        border: 1px solid #e2e8f0;
+        border: 1px solid $border-subtle;
+
+        &--icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          border-radius: $radius-md;
+          color: $accent-blue;
+          background: $accent-blue-subtle;
+          border-color: transparent;
+          cursor: help;
+          transition: $transition-smooth;
+
+          &:hover {
+            transform: translateY(-1px);
+            background: $accent-blue;
+            color: #ffffff;
+          }
+        }
       }
     }
 

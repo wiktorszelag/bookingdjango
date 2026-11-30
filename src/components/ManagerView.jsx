@@ -15,8 +15,23 @@ import {
   CheckCircle2,
   Layers
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+  CartesianGrid
+} from 'recharts';
 import './ManagerView.scss';
 
+const CHART_COLORS = ['#006ce4', '#0d9488', '#f59e0b', '#6366f1', '#ec4899'];
+
+// Panel Managera: 5 raportów systemowych, zarządzanie pokojami i kategoriami (CRUD), personelem oraz płatnościami
 export const ManagerView = () => {
   const {
     rooms,
@@ -103,6 +118,10 @@ export const ManagerView = () => {
     return acc;
   }, {});
 
+  // Dane sformatowane dla wykresów Recharts w Panelu Managera
+  const methodChartData = Object.entries(revenueByMethod).map(([name, value]) => ({ name, value }));
+  const categoryChartData = Object.entries(revenueByCategory).map(([name, value]) => ({ name, value }));
+
   // 3. Raport obłożenia bazy noclegowej (Occupancy Rate)
   const activeRooms = rooms.filter(r => r.czyAktywny);
   const activeRoomsCount = activeRooms.length;
@@ -115,6 +134,10 @@ export const ManagerView = () => {
   }).length;
   const occupancyRate =
     activeRoomsCount > 0 ? Math.min(100, Math.round((occupiedRoomsToday / activeRoomsCount) * 100)) : 0;
+  const occupancyChartData = [
+    { name: 'Zajęte', value: occupiedRoomsToday },
+    { name: 'Wolne', value: Math.max(0, activeRoomsCount - occupiedRoomsToday) }
+  ];
 
   // Łączna liczba zarezerwowanych osobodni
   const totalGuestNights = reservations
@@ -160,6 +183,7 @@ export const ManagerView = () => {
   const lostRevenue = canceledReservations.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
 
   // Obsługa CRUD Pokoi
+  // Otwiera modal dodawania nowego pokoju lub edycji istniejącego
   const handleOpenRoomModal = (room = null) => {
     if (room) {
       setEditingRoom(room);
@@ -199,6 +223,7 @@ export const ManagerView = () => {
     setShowRoomModal(true);
   };
 
+  // Zapisuje nowy lub zaktualizowany pokój po konwersji typów liczbowych i listy udogodnień
   const handleSaveRoom = (e) => {
     e.preventDefault();
     const cat = categories.find(c => Number(c.id) === Number(roomFormData.categoryId));
@@ -222,6 +247,7 @@ export const ManagerView = () => {
     setShowRoomModal(false);
   };
 
+  // Dodaje nową kategorię standardu pokoju i zamyka modal
   const handleSaveCategory = (e) => {
     e.preventDefault();
     if (!categoryFormData.name.trim()) return;
@@ -230,6 +256,7 @@ export const ManagerView = () => {
     setShowCategoryModal(false);
   };
 
+  // Zapisuje nowe konto pracownika i resetuje formularz
   const handleSaveStaff = (e) => {
     e.preventDefault();
     addStaff(staffFormData);
@@ -472,43 +499,51 @@ export const ManagerView = () => {
                 </div>
 
                 <div className="sub-report-grid" style={{ marginTop: '1.5rem' }}>
-                  <div>
+                  <div className="chart-panel-box">
                     <h4>Struktura przychodu wg metod płatności</h4>
-                    <div className="method-revenue-list">
-                      {Object.entries(revenueByMethod).map(([method, amount]) => {
-                        const pct = totalRevenue > 0 ? Math.round((amount / totalRevenue) * 100) : 0;
-                        return (
-                          <div key={method} className="method-rev-box">
-                            <div className="method-rev-top">
-                              <strong>{method}</strong>
-                              <span className="rev-val">{amount.toLocaleString('pl-PL')} PLN ({pct}%)</span>
-                            </div>
-                            <div className="mini-bar-track">
-                              <div className="mini-bar-fill" style={{ width: `${pct}%` }}></div>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="chart-wrapper">
+                      <ResponsiveContainer width="100%" height={240}>
+                        <PieChart>
+                          <Pie
+                            data={methodChartData}
+                            dataKey="value"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={55}
+                            outerRadius={88}
+                            paddingAngle={3}
+                          >
+                            {methodChartData.map((_, idx) => (
+                              <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(val) => `${Number(val).toLocaleString('pl-PL')} PLN`} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="chart-legend-inline">
+                      {methodChartData.map((entry, idx) => (
+                        <span key={entry.name} className="chart-legend-chip">
+                          <span className="dot" style={{ background: CHART_COLORS[idx % CHART_COLORS.length] }}></span>
+                          {entry.name}: <strong>{entry.value.toLocaleString('pl-PL')} PLN</strong>
+                        </span>
+                      ))}
                     </div>
                   </div>
 
-                  <div>
-                    <h4>Struktura przychodu wg kategorii pokoi</h4>
-                    <div className="method-revenue-list">
-                      {Object.entries(revenueByCategory).map(([cat, amount]) => {
-                        const pct = totalRevenue > 0 ? Math.round((amount / totalRevenue) * 100) : 0;
-                        return (
-                          <div key={cat} className="method-rev-box">
-                            <div className="method-rev-top">
-                              <strong>Standard: {cat}</strong>
-                              <span className="rev-val">{amount.toLocaleString('pl-PL')} PLN ({pct}%)</span>
-                            </div>
-                            <div className="mini-bar-track">
-                              <div className="mini-bar-fill mini-bar-fill--teal" style={{ width: `${pct}%` }}></div>
-                            </div>
-                          </div>
-                        );
-                      })}
+                  <div className="chart-panel-box">
+                    <h4>Przychód wg kategorii pokoi</h4>
+                    <div className="chart-wrapper">
+                      <ResponsiveContainer width="100%" height={260}>
+                        <BarChart data={categoryChartData} margin={{ top: 12, right: 12, left: 0, bottom: 8 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                          <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
+                          <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                          <Tooltip formatter={(val) => `${Number(val).toLocaleString('pl-PL')} PLN`} />
+                          <Bar dataKey="value" name="Przychód (PLN)" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
                   </div>
                 </div>
@@ -528,9 +563,29 @@ export const ManagerView = () => {
                 </div>
 
                 <div className="occupancy-highlight">
-                  <div className="occupancy-circle">
-                    <span className="pct">{occupancyRate}%</span>
-                    <span className="lbl">Wskaźnik Occupancy</span>
+                  <div className="occupancy-gauge-wrap">
+                    <ResponsiveContainer width={170} height={170}>
+                      <PieChart>
+                        <Pie
+                          data={occupancyChartData}
+                          dataKey="value"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={52}
+                          outerRadius={74}
+                          startAngle={90}
+                          endAngle={-270}
+                        >
+                          <Cell fill="#006ce4" />
+                          <Cell fill="rgba(148, 163, 184, 0.25)" />
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="gauge-center-label">
+                      <span className="pct">{occupancyRate}%</span>
+                      <span className="lbl">Occupancy</span>
+                    </div>
                   </div>
                   <div className="occupancy-info">
                     <p>Aktywnych pokoi w ofercie sprzedażowej: <strong>{activeRoomsCount}</strong> (wyłączonych na remont: {rooms.length - activeRoomsCount})</p>
@@ -554,6 +609,24 @@ export const ManagerView = () => {
                     <span className="rep-date">
                       Zestawienie posortowane wg przychodu i liczby rezerwacji (SQL: <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>GROUP BY</code>)
                     </span>
+                  </div>
+                </div>
+
+                <div className="chart-panel-box" style={{ marginBottom: '1.25rem' }}>
+                  <h4>Przychód wg pokoju (PLN)</h4>
+                  <div className="chart-wrapper">
+                    <ResponsiveContainer width="100%" height={220}>
+                      <BarChart
+                        data={roomStats.map(r => ({ name: `Nr ${r.numerPokoju}`, przychod: r.totalEarnings }))}
+                        margin={{ top: 10, right: 16, left: 0, bottom: 5 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                        <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
+                        <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                        <Tooltip formatter={(val) => `${Number(val).toLocaleString('pl-PL')} PLN`} />
+                        <Bar dataKey="przychod" name="Przychód (PLN)" fill="#006ce4" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
                   </div>
                 </div>
 

@@ -15,10 +15,43 @@ import {
   ShieldAlert,
   FileCheck2,
   Receipt,
-  Filter
+  Filter,
+  Wifi,
+  Tv,
+  Wind,
+  Coffee,
+  Car,
+  Bath,
+  Flame,
+  Sun,
+  Wine,
+  Lock,
+  Utensils,
+  BedDouble,
+  Briefcase
 } from 'lucide-react';
 import './GuestView.scss';
 
+// Dobiera odpowiednią ikonę Lucide na podstawie nazwy udogodnienia pokoju
+const getAmenityIcon = (label) => {
+  const lower = label.toLowerCase();
+  if (lower.includes('wi-fi') || lower.includes('światłowód')) return <Wifi size={16} />;
+  if (lower.includes('tv')) return <Tv size={16} />;
+  if (lower.includes('klimatyzacj')) return <Wind size={16} />;
+  if (lower.includes('kaw') || lower.includes('ekspres')) return <Coffee size={16} />;
+  if (lower.includes('parking') || lower.includes('postojow')) return <Car size={16} />;
+  if (lower.includes('łazienk') || lower.includes('wann') || lower.includes('jacuzzi')) return <Bath size={16} />;
+  if (lower.includes('sauna') || lower.includes('kominek')) return <Flame size={16} />;
+  if (lower.includes('balkon') || lower.includes('taras') || lower.includes('parawan') || lower.includes('panorama')) return <Sun size={16} />;
+  if (lower.includes('minibar') || lower.includes('wina') || lower.includes('lodówka')) return <Wine size={16} />;
+  if (lower.includes('sejf')) return <Lock size={16} />;
+  if (lower.includes('kuchenn') || lower.includes('zmywark')) return <Utensils size={16} />;
+  if (lower.includes('sypialn') || lower.includes('loft')) return <BedDouble size={16} />;
+  if (lower.includes('gabinet') || lower.includes('concierge') || lower.includes('room service')) return <Briefcase size={16} />;
+  return <Sparkles size={16} />;
+};
+
+// Widok publiczny (katalog i wyszukiwarka pokoi) oraz Panel Klienta (historia rezerwacji i dokumenty)
 export const GuestView = () => {
   const {
     rooms,
@@ -41,6 +74,7 @@ export const GuestView = () => {
 
   // Synchronizacja widoku z górnym paskiem nawigacji (/ vs /client/reservations)
   const activeTab = currentView === 'client-panel' ? 'my-reservations' : 'browse';
+  // Przełącza zakładkę między katalogiem pokoi a panelem rezerwacji klienta
   const setActiveTab = (tab) => {
     if (tab === 'my-reservations') {
       navigateTo('client-panel', '/client/reservations');
@@ -66,6 +100,7 @@ export const GuestView = () => {
 
   const [formErrors, setFormErrors] = useState({});
 
+  // Otwiera modal rezerwacji dla wybranego pokoju i wstępnie wypełnia dane zalogowanego użytkownika
   const handleOpenBooking = (room) => {
     setSelectedRoom(room);
     setFormErrors({});
@@ -114,6 +149,7 @@ export const GuestView = () => {
     return true;
   });
 
+  // Aktualizuje pola formularza rezerwacji i czyści ewentualny błąd walidacji danego pola
   const handleFormChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -400,7 +436,14 @@ export const GuestView = () => {
 
                         <div className="amenities-chips">
                           {room.udogodnienia.map((amenity, i) => (
-                            <span key={i} className="amenity-chip">{amenity}</span>
+                            <span
+                              key={i}
+                              className="amenity-chip amenity-chip--icon"
+                              title={amenity}
+                              aria-label={amenity}
+                            >
+                              {getAmenityIcon(amenity)}
+                            </span>
                           ))}
                         </div>
 

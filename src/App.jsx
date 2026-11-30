@@ -10,6 +10,7 @@ import { AuthModal } from './components/AuthModal';
 import { HotelIntro } from './components/HotelIntro';
 import { CheckCircle2, Info } from 'lucide-react';
 
+// Główny komponent aplikacji SPA spinający routing widoków, nawigację, stopkę oraz modale
 export const App = () => {
   const { currentView, toast } = useBooking();
   const [isLoading, setIsLoading] = useState(true);

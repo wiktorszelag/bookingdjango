@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import './AuthModal.scss';
 
+// Okno modalne obsługujące logowanie (JWT) oraz rejestrację nowego konta klienta
 export const AuthModal = () => {
   const { authModal, setAuthModal, loginUser, registerUser } = useBooking();
   const isLogin = authModal === 'login';
@@ -52,6 +53,7 @@ export const AuthModal = () => {
 
   if (!authModal) return null;
 
+  // Waliduje i wysyła formularz logowania użytkownika
   const handleLoginSubmit = (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -71,6 +73,7 @@ export const AuthModal = () => {
     }, 300);
   };
 
+  // Waliduje wszystkie pola rejestracji (e-mail, telefon, adres, hasło, RODO) i tworzy konto klienta
   const handleRegisterSubmit = (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -114,6 +117,7 @@ export const AuthModal = () => {
     }, 350);
   };
 
+  // Automatycznie uzupełnia formularz logowania danymi wybranego konta testowego
   const fillAccount = (email, password) => {
     setErrorMsg('');
     setLoginData({ email, password });

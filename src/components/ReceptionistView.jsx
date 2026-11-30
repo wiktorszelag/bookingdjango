@@ -12,10 +12,13 @@ import {
   Edit2,
   Receipt,
   FileCheck2,
-  AlertCircle
+  AlertCircle,
+  CheckCircle2,
+  Lock
 } from 'lucide-react';
 import './ReceptionistView.scss';
 
+// Panel Recepcjonisty: obsługa dziennego ruchu gości (Check-in / Check-out), grafik pokoi, Walk-in i edycja rezerwacji
 export const ReceptionistView = () => {
   const {
     rooms,
@@ -84,6 +87,7 @@ export const ReceptionistView = () => {
     return text.includes(searchTerm.toLowerCase());
   });
 
+  // Tworzy bezpośrednią rezerwację Walk-in (z ulicy/telefonu), weryfikując dostępność pokoju i otwierając kartę meldunkową
   const handleWalkInSubmit = (e) => {
     e.preventDefault();
     setWalkInError('');
@@ -137,6 +141,7 @@ export const ReceptionistView = () => {
     setActiveMeldunkowa(newRes);
   };
 
+  // Otwiera modal edycji wybranej rezerwacji i wypełnia formularz jej aktualnymi danymi
   const handleOpenEditModal = (res) => {
     setEditingReservation(res);
     setEditError('');
@@ -155,6 +160,7 @@ export const ReceptionistView = () => {
     });
   };
 
+  // Zapisuje zmodyfikowane dane rezerwacji i gościa po walidacji dat
   const handleEditSubmit = (e) => {
     e.preventDefault();
     setEditError('');
@@ -392,20 +398,33 @@ export const ReceptionistView = () => {
             <table className="timeline-table">
               <thead>
                 <tr>
-                  <th style={{ minWidth: '210px' }}>Pokój / Standard / Miasto</th>
-                  {next7Days.map(date => (
-                    <th key={date} className={date === operationalDate ? 'th-today' : ''}>
-                      {date}
-                      {date === operationalDate && <span className="today-badge">WYBRANY DZIEŃ</span>}
-                    </th>
-                  ))}
+                  <th className="th-room" style={{ minWidth: '220px' }}>Pokój / Standard / Miasto</th>
+                  {next7Days.map(date => {
+                    const dObj = new Date(date);
+                    const weekday = dObj.toLocaleDateString('pl-PL', { weekday: 'short' });
+                    const shortDate = dObj.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
+                    const isWeekend = dObj.getDay() === 0 || dObj.getDay() === 6;
+                    return (
+                      <th
+                        key={date}
+                        className={`${date === operationalDate ? 'th-today' : ''} ${isWeekend ? 'th-weekend' : ''}`}
+                      >
+                        <span className="th-weekday">{weekday}</span>
+                        <span className="th-date">{shortDate}</span>
+                        {date === operationalDate && <span className="today-badge">WYBRANY DZIEŃ</span>}
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
                 {rooms.map(room => (
-                  <tr key={room.id}>
+                  <tr key={room.id} className="timeline-row">
                     <td className="room-col">
-                      <strong>Nr {room.numerPokoju}</strong> — {room.nazwa}
+                      <div className="room-col__title">
+                        <span className="room-num-pill">Nr {room.numerPokoju}</span>
+                        <strong>{room.nazwa}</strong>
+                      </div>
                       <span className="category-sub">
                         {room.kategoria} &bull; {room.miejscowosc} {!room.czyAktywny && '(Remont)'}
                       </span>
@@ -417,13 +436,20 @@ export const ReceptionistView = () => {
                         <td key={date} className="cell-day">
                           <div
                             className={`timeline-slot timeline-slot--${status.type}`}
-                            title={`${room.nazwa} (${date}): ${status.label}`}
+                            title={
+                              status.res
+                                ? `${room.nazwa} (${date}) — ${status.res.klient.imie} ${status.res.klient.nazwisko} (${status.res.numerPotwierdzenia}). Kliknij, aby otworzyć Kartę Meldunkową.`
+                                : `${room.nazwa} (${date}): Pokój wolny`
+                            }
                             onClick={() => {
                               if (status.res) {
                                 setActiveMeldunkowa(status.res);
                               }
                             }}
                           >
+                            {status.type === 'free' && <CheckCircle2 size={13} />}
+                            {status.type === 'pending' && <Clock size={13} />}
+                            {status.type === 'occupied' && <Lock size={13} />}
                             <span className="slot-text">{status.label}</span>
                           </div>
                         </td>

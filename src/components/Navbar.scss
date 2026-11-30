@@ -124,7 +124,26 @@
   &__user-area {
     display: flex;
     align-items: center;
+    gap: 0.75rem;
     flex-shrink: 0;
+  }
+
+  .theme-toggle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: $radius-full;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffd200;
+    transition: $transition-smooth;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.24);
+      transform: rotate(12deg) scale(1.05);
+    }
   }
 }
 

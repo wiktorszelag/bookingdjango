@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import './PaymentGatewayView.scss';
 
+// Widok symulatora bramki płatności online (/payment-gateway/:txId) oraz ekranu potwierdzenia (/booking-confirmation/:code)
 export const PaymentGatewayView = () => {
   const {
     activePaymentReservation,
@@ -56,6 +57,7 @@ export const PaymentGatewayView = () => {
 
   const res = activePaymentReservation;
 
+  // Waliduje dane płatności (np. kod BLIK) i symuluje wysłanie Webhooka COMPLETED/FAILED do API
   const handleTriggerPayment = (webhookStatus) => {
     setErrorMsg('');
 

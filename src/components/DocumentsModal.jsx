@@ -3,6 +3,7 @@ import { useBooking } from '../context/BookingContext';
 import { Printer, X, ShieldCheck, FileCheck2, Receipt, ClipboardCheck } from 'lucide-react';
 import './DocumentsModal.scss';
 
+// Okno modalne renderujące do druku/PDF 3 dokumenty: Voucher Rezerwacyjny, Fakturę VAT oraz Kartę Meldunkową
 export const DocumentsModal = () => {
   const {
     activeVoucher,
@@ -13,6 +14,7 @@ export const DocumentsModal = () => {
     setActiveMeldunkowa
   } = useBooking();
 
+  // Uruchamia okno drukowania przeglądarki (eksport aktywnego dokumentu do PDF)
   const handlePrint = () => {
     window.print();
   };

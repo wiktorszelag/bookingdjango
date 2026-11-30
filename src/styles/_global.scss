@@ -1,5 +1,95 @@
 @import './variables';
 
+:root {
+  --bg-body: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-muted: #e9ecef;
+
+  --primary: #1e3a8a;
+  --primary-hover: #172554;
+  --accent-blue: #006ce4;
+  --accent-blue-hover: #0057b8;
+  --accent-blue-subtle: #ebf3ff;
+
+  --text-primary: #111827;
+  --text-secondary: #374151;
+  --text-muted: #4b5563;
+  --text-light: #6b7280;
+
+  --border-subtle: #e5e7eb;
+  --border-strong: #d1d5db;
+
+  --status-free-bg: #dcfce7;
+  --status-free-text: #15803d;
+  --status-free-border: #86efac;
+
+  --status-pending-bg: #fef3c7;
+  --status-pending-text: #b45309;
+  --status-pending-border: #fde68a;
+
+  --status-occupied-bg: #fee2e2;
+  --status-occupied-text: #b91c1c;
+  --status-occupied-border: #fca5a5;
+
+  --status-checked-in-bg: #dbeafe;
+  --status-checked-in-text: #1d4ed8;
+  --status-checked-in-border: #93c5fd;
+
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme='dark'] {
+  --bg-body: #0b1120;
+  --bg-surface: #111827;
+  --bg-card: #162033;
+  --bg-subtle: #1e293b;
+  --bg-muted: #293548;
+
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --accent-blue: #3b82f6;
+  --accent-blue-hover: #2563eb;
+  --accent-blue-subtle: rgba(59, 130, 246, 0.16);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-light: #64748b;
+
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+
+  --status-free-bg: rgba(22, 163, 74, 0.18);
+  --status-free-text: #4ade80;
+  --status-free-border: rgba(74, 222, 128, 0.35);
+
+  --status-pending-bg: rgba(245, 158, 11, 0.18);
+  --status-pending-text: #fbbf24;
+  --status-pending-border: rgba(251, 191, 36, 0.35);
+
+  --status-occupied-bg: rgba(220, 38, 38, 0.18);
+  --status-occupied-text: #f87171;
+  --status-occupied-border: rgba(248, 113, 113, 0.35);
+
+  --status-checked-in-bg: rgba(59, 130, 246, 0.18);
+  --status-checked-in-text: #60a5fa;
+  --status-checked-in-border: rgba(96, 165, 250, 0.35);
+
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 10px -1px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 20px 30px -5px rgba(0, 0, 0, 0.65);
+
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -12,6 +102,7 @@ body {
   color: $text-primary;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 button {
@@ -26,15 +117,15 @@ input, select, textarea {
   font-family: inherit;
   font-size: 0.95rem;
   color: $text-primary;
-  background-color: #ffffff;
+  background-color: $bg-surface;
   border: 1px solid $border-strong;
 
   &::placeholder {
-    color: #9ca3af;
+    color: var(--text-light);
   }
 
   option {
-    background-color: #ffffff;
+    background-color: $bg-surface;
     color: $text-primary;
   }
 }
@@ -86,15 +177,15 @@ a {
   }
 
   &--completed {
-    background-color: #f3f4f6;
-    color: #374151;
-    border: 1px solid #d1d5db;
+    background-color: var(--bg-muted);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-strong);
   }
 
   &--canceled {
-    background-color: #fef2f2;
-    color: #991b1b;
-    border: 1px solid #fecaca;
+    background-color: var(--status-occupied-bg);
+    color: var(--status-occupied-text);
+    border: 1px solid var(--status-occupied-border);
   }
 }
 
@@ -131,13 +222,13 @@ a {
   }
 
   &--secondary {
-    background: #ffffff;
+    background: var(--bg-surface);
     color: $text-primary;
     border: 1px solid $border-strong;
 
     &:hover {
-      background: #f9fafb;
-      border-color: #9ca3af;
+      background: var(--bg-subtle);
+      border-color: var(--text-light);
     }
   }
 
@@ -196,7 +287,7 @@ a {
 }
 
 .modal-content {
-  background: #ffffff;
+  background: var(--bg-surface);
   color: $text-primary;
   border: 1px solid $border-subtle;
   border-radius: $radius-lg;
@@ -218,5 +309,101 @@ a {
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+// Globalne nadpisania Dark Mode dla kart, tabel i pól komponentów
+[data-theme='dark'] {
+  .search-grid .search-box {
+    background: var(--bg-surface);
+    &__label {
+      color: #60a5fa;
+    }
+    &__select,
+    &__input {
+      color: var(--text-primary);
+    }
+  }
+
+  .room-row-card,
+  .res-table-wrap,
+  .traffic-card,
+  .all-reservations-section,
+  .timeline-container,
+  .report-display-card,
+  .reports-sidebar,
+  .manager-rooms-section,
+  .manager-staff-section,
+  .manager-payments-section,
+  .kpi-card,
+  .gateway-card,
+  .confirmation-screen-card,
+  .gateway-method-tile,
+  .gateway-bank-btn,
+  .empty-search-alert,
+  .pill-btn,
+  .sub-tab,
+  .tab-btn,
+  .report-btn,
+  .operational-date-picker,
+  .stat-pill {
+    background-color: var(--bg-surface) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-primary);
+  }
+
+  .pill-btn.active,
+  .sub-tab.active,
+  .tab-btn.active,
+  .report-btn.active {
+    background-color: var(--accent-blue) !important;
+    border-color: var(--accent-blue) !important;
+    color: #ffffff !important;
+  }
+
+  .custom-table,
+  .reservations-table,
+  .rep-table,
+  .timeline-table {
+    th {
+      background-color: var(--bg-subtle) !important;
+      color: var(--text-secondary) !important;
+      border-color: var(--border-strong) !important;
+    }
+    td {
+      border-color: var(--border-subtle) !important;
+      color: var(--text-primary) !important;
+    }
+    tr:hover td {
+      background-color: rgba(59, 130, 246, 0.06);
+    }
+  }
+
+  .traffic-row,
+  .order-summary-box,
+  .conf-summary-box,
+  .gateway-channel-box,
+  .method-rev-box,
+  .demo-accounts-card,
+  .demo-account-row,
+  .auth-tabs,
+  .occupancy-highlight {
+    background-color: var(--bg-subtle) !important;
+    border-color: var(--border-strong) !important;
+  }
+
+  .auth-tab.active {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+  }
+
+  .modal-close-btn,
+  .modal-close-btn-inline {
+    background-color: var(--bg-subtle) !important;
+    color: var(--text-secondary) !important;
+    &:hover {
+      background-color: var(--bg-muted) !important;
+      color: var(--text-primary) !important;
+    }
   }
 }

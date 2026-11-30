@@ -8,10 +8,13 @@ import {
   LogIn,
   UserPlus,
   Compass,
-  BookOpenCheck
+  BookOpenCheck,
+  Sun,
+  Moon
 } from 'lucide-react';
 import './Navbar.scss';
 
+// Górny pasek nawigacji obsługujący przełączanie widoków, kontrolę dostępu ról oraz profil zalogowanego użytkownika
 export const Navbar = () => {
   const {
     currentUser,
@@ -19,7 +22,9 @@ export const Navbar = () => {
     setCurrentView,
     setAuthModal,
     logout,
-    reservations
+    reservations,
+    theme,
+    toggleTheme
   } = useBooking();
 
   // Liczba rezerwacji dla aktualnego klienta
@@ -101,8 +106,18 @@ export const Navbar = () => {
           </button>
         </nav>
 
-        {/* Strefa konta użytkownika (Logowanie / Rejestracja / Profil JWT) */}
+        {/* Strefa konta użytkownika (Przełącznik motywu + Logowanie / Rejestracja / Profil JWT) */}
         <div className="navbar__user-area">
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Przełącz na tryb jasny' : 'Przełącz na tryb ciemny'}
+            aria-label={theme === 'dark' ? 'Przełącz na tryb jasny' : 'Przełącz na tryb ciemny'}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+
           {currentUser ? (
             <div className="user-dropdown">
               <div className="user-profile">

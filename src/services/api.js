@@ -55,16 +55,21 @@ export const API_ENDPOINTS = {
 
 // Zarządzanie tokenami JWT (Authorization: Bearer <token>)
 export const TokenService = {
+  // Pobiera token dostępowy JWT z pamięci przeglądarki
   getAccessToken: () => localStorage.getItem('jwt_access_token'),
+  // Pobiera token odświeżający JWT z pamięci przeglądarki
   getRefreshToken: () => localStorage.getItem('jwt_refresh_token'),
+  // Zapisuje tokeny JWT po udanym logowaniu lub rejestracji
   setTokens: (access, refresh) => {
     if (access) localStorage.setItem('jwt_access_token', access);
     if (refresh) localStorage.setItem('jwt_refresh_token', refresh);
   },
+  // Usuwa tokeny JWT podczas wylogowywania użytkownika
   clearTokens: () => {
     localStorage.removeItem('jwt_access_token');
     localStorage.removeItem('jwt_refresh_token');
   },
+  // Buduje nagłówki HTTP z tokenem Bearer dla zapytań do chronionego API
   getAuthHeaders: () => {
     const token = localStorage.getItem('jwt_access_token');
     return {
@@ -74,7 +79,7 @@ export const TokenService = {
   }
 };
 
-// Pomocniczy klient HTTP (Fetch wrapper z obsługą JWT i CORS)
+// Pomocniczy klient HTTP (Fetch wrapper z obsługą JWT, nagłówków i błędów API)
 export async function apiRequest(endpoint, options = {}) {
   const url = `${API_CONFIG.BASE_URL}${endpoint}`;
   const response = await fetch(url, {

@@ -14,6 +14,7 @@ const BookingContext = createContext();
 
 const STORAGE_VERSION = 'v4';
 
+// Główny provider stanu aplikacji (rezerwacje, pokoje, użytkownicy, routing SPA, dokumenty PDF)
 export const BookingProvider = ({ children }) => {
   // Jednorazowe czyszczenie przestarzałych kluczy ze starszych wersji
   useEffect(() => {
@@ -147,6 +148,7 @@ export const BookingProvider = ({ children }) => {
 
   // Obsługa przycisku Wstecz / Dalej w przeglądarce
   useEffect(() => {
+    // Synchronizuje widok SPA z aktualnym adresem URL po zmianie historii przeglądarki
     const handlePopState = (e) => {
       if (e.state && e.state.viewName) {
         setCurrentViewState(e.state.viewName);
@@ -175,9 +177,23 @@ export const BookingProvider = ({ children }) => {
   const [activeInvoice, setActiveInvoice] = useState(null);
   const [activeMeldunkowa, setActiveMeldunkowa] = useState(null);
 
+  // Motyw kolorystyczny aplikacji ('light' | 'dark') zapisywany w localStorage
+  const [theme, setTheme] = useState(() => localStorage.getItem('booking_theme') || 'light');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('booking_theme', theme);
+  }, [theme]);
+
+  // Przełącza motyw między trybem jasnym i ciemnym
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+  };
+
   // Powiadomienia systemowe (Toast)
   const [toast, setToast] = useState(null);
 
+  // Wyświetla tymczasowy komunikat Toast w prawym górnym rogu na 4 sekundy
   const showNotification = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => {
@@ -219,6 +235,7 @@ export const BookingProvider = ({ children }) => {
   }, [reviews]);
 
   // --- AUTORYZACJA JWT (POST /api/auth/token/ oraz POST /api/auth/register/) ---
+  // Weryfikuje dane logowania klienta lub pracownika, generuje tokeny JWT i przekierowuje do odpowiedniego panelu
   const loginUser = (identifier, password) => {
     const cleanId = identifier.trim().toLowerCase();
 
@@ -294,6 +311,7 @@ export const BookingProvider = ({ children }) => {
     return { success: true, user: userObj };
   };
 
+  // Rejestruje nowe konto klienta, zapisuje je w stanie i automatycznie loguje użytkownika
   const registerUser = (userData) => {
     const cleanEmail = userData.email.trim().toLowerCase();
     const exists =
@@ -343,6 +361,7 @@ export const BookingProvider = ({ children }) => {
     return { success: true, user: userObj };
   };
 
+  // Wylogowuje użytkownika, czyści tokeny JWT i wraca do widoku publicznego
   const logout = () => {
     TokenService.clearTokens();
     setCurrentUser(null);
@@ -351,6 +370,7 @@ export const BookingProvider = ({ children }) => {
   };
 
   // --- ALGORYTM KONTROLI DOSTĘPNOŚCI (Eliminacja Overbookingu) ---
+  // Sprawdza czy pokój jest wolny w podanym przedziale dat (pomijając anulowane, odrzucone i opcjonalnie edytowaną rezerwację)
   const isRoomAvailable = (roomId, checkIn, checkOut, excludeReservationId = null) => {
     const start = new Date(checkIn);
     const end = new Date(checkOut);
@@ -368,6 +388,7 @@ export const BookingProvider = ({ children }) => {
   };
 
   // --- TWORZENIE REZERWACJI ---
+  // Tworzy nowy obiekt rezerwacji wraz z kodem potwierdzenia i danymi transakcji płatniczej
   const createReservation = (reservationData, options = {}) => {
     const {
       initialStatus = 'POTWIERDZONA_OPLACONA',
@@ -561,11 +582,13 @@ export const BookingProvider = ({ children }) => {
     return { success: true };
   };
 
+  // Anuluje wskazaną rezerwację i aktualizuje status płatności na REFUNDED jeśli była opłacona
   const cancelReservation = (resId) => {
     updateReservationStatus(resId, 'ANULOWANA');
   };
 
   // --- ZARZĄDZANIE POKOJAMI I KATEGORIAMI (CRUD Managera) ---
+  // Dodaje nowy pokój do katalogu obiektów
   const addRoom = (roomData) => {
     const newId = Number(roomData.numerPokoju) || Date.now();
     const newRoom = {
@@ -581,6 +604,7 @@ export const BookingProvider = ({ children }) => {
     showNotification(`[POST ${API_ENDPOINTS.ROOMS_LIST}] Dodano nowy pokój: ${newRoom.nazwa}`);
   };
 
+  // Aktualizuje parametry istniejącego pokoju (cena, status aktywności, opis itp.)
   const updateRoom = (roomId, updatedFields) => {
     setRooms(prev =>
       prev.map(r => (r.id === roomId ? { ...r, ...updatedFields } : r))
@@ -588,11 +612,13 @@ export const BookingProvider = ({ children }) => {
     showNotification(`[PATCH ${API_ENDPOINTS.ROOM_DETAIL(roomId)}] Zapisano zmiany w konfiguracji pokoju.`);
   };
 
+  // Usuwa pokój z katalogu na podstawie identyfikatora
   const deleteRoom = (roomId) => {
     setRooms(prev => prev.filter(r => r.id !== roomId));
     showNotification(`[DELETE ${API_ENDPOINTS.ROOM_DETAIL(roomId)}] Usunięto pokój z katalogu.`, 'info');
   };
 
+  // Dodaje nową kategorię standardu pokoju (np. VIP, Apartament)
   const addCategory = (catData) => {
     const newCat = {
       id: Date.now(),
@@ -604,6 +630,7 @@ export const BookingProvider = ({ children }) => {
   };
 
   // --- ZARZĄDZANIE PERSONELEM (CRUD Managera) ---
+  // Tworzy nowe konto pracownika (Recepcjonista / Manager) z domyślnym statusem aktywnym
   const addStaff = (member) => {
     const newMember = {
       ...member,
@@ -614,6 +641,7 @@ export const BookingProvider = ({ children }) => {
     showNotification(`[POST ${API_ENDPOINTS.STAFF_LIST}] Utworzono konto pracownika: ${member.imie} ${member.nazwisko}`);
   };
 
+  // Przełącza blokadę konta pracownika (aktywne / zablokowane)
   const toggleStaffStatus = (staffId) => {
     setStaff(prev =>
       prev.map(s => (s.id === staffId ? { ...s, czyAktywny: !s.czyAktywny } : s))
@@ -621,6 +649,7 @@ export const BookingProvider = ({ children }) => {
     showNotification(`[PATCH ${API_ENDPOINTS.STAFF_DETAIL(staffId)}] Zmieniono status aktywności konta pracownika.`);
   };
 
+  // Zmienia rolę uprawnień wybranego pracownika
   const updateStaffRole = (staffId, newRole) => {
     setStaff(prev =>
       prev.map(s => (s.id === staffId ? { ...s, rola: newRole } : s))
@@ -672,7 +701,9 @@ export const BookingProvider = ({ children }) => {
         activeMeldunkowa,
         setActiveMeldunkowa,
         toast,
-        showNotification
+        showNotification,
+        theme,
+        toggleTheme
       }}
     >
       {children}
@@ -680,4 +711,5 @@ export const BookingProvider = ({ children }) => {
   );
 };
 
+// Hook pomocniczy ułatwiający dostęp do globalnego kontekstu rezerwacji w komponentach
 export const useBooking = () => useContext(BookingContext);
