@@ -1,0 +1,1 @@
+"""Pakiet konfiguracyjny projektu Django."""

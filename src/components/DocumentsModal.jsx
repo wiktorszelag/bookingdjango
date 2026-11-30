@@ -12,7 +12,8 @@ export const DocumentsModal = () => {
     activeInvoice,
     setActiveInvoice,
     activeMeldunkowa,
-    setActiveMeldunkowa
+    setActiveMeldunkowa,
+    downloadReservationPdf
   } = useBooking();
 
   // Uruchamia okno drukowania przeglądarki (eksport aktywnego dokumentu do PDF)
@@ -34,6 +35,13 @@ export const DocumentsModal = () => {
               <div className="doc-action-btns">
                 <button type="button" className="btn btn--primary btn--sm" onClick={handlePrint}>
                   <Printer size={15} /> Drukuj / Pobierz PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => downloadReservationPdf(activeVoucher, 'voucher')}
+                >
+                  <FileCheck2 size={15} /> Pobierz PDF (serwer)
                 </button>
                 <button type="button" className="modal-close-btn-inline" onClick={() => setActiveVoucher(null)}>
                   <X size={20} />
@@ -154,6 +162,13 @@ export const DocumentsModal = () => {
                 <button type="button" className="btn btn--primary btn--sm" onClick={handlePrint}>
                   <Printer size={15} /> Drukuj Fakturę PDF
                 </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => downloadReservationPdf(activeInvoice, 'invoice')}
+                >
+                  <Receipt size={15} /> Pobierz PDF (serwer)
+                </button>
                 <button type="button" className="modal-close-btn-inline" onClick={() => setActiveInvoice(null)}>
                   <X size={20} />
                 </button>
@@ -263,6 +278,13 @@ export const DocumentsModal = () => {
               <div className="doc-action-btns">
                 <button type="button" className="btn btn--primary btn--sm" onClick={handlePrint}>
                   <Printer size={15} /> Drukuj Kartę Meldunkową
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => downloadReservationPdf(activeMeldunkowa, 'meldunek')}
+                >
+                  <ClipboardCheck size={15} /> Pobierz PDF (serwer)
                 </button>
                 <button type="button" className="modal-close-btn-inline" onClick={() => setActiveMeldunkowa(null)}>
                   <X size={20} />

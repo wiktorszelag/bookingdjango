@@ -1,0 +1,11 @@
+# Zależności backendu systemu rezerwacji Hotel Tatrzański Widok.
+# Wersje przypięte dla powtarzalnych wdrożeń (Python 3.12, PostgreSQL 16).
+Django==5.0.6
+djangorestframework==3.15.2
+djangorestframework-simplejwt==5.3.1
+django-cors-headers==4.4.0
+whitenoise==6.7.0
+psycopg[binary]==3.2.3
+reportlab==4.2.2
+Pillow==10.4.0
+gunicorn==22.0.0

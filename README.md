@@ -58,3 +58,60 @@ Aplikacja będzie dostępna pod adresem: `http://localhost:3000`
 ```bash
 npm run build
 ```
+
+---
+
+## 🖥 Backend Django + PostgreSQL 16
+
+Backend REST API znajduje się w katalogu `backend/`. Pełna dokumentacja techniczna
+(architektura, tabele, widoki SQL, endpointy, konfiguracja poczty, symulator płatności,
+testy, założenia i rozbieżności dokumentacji) znajduje się w
+[`backend/README.md`](backend/README.md).
+
+### Szybki start (Docker Compose)
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+* Frontend: `http://localhost:3000`
+* API Django: `http://localhost:8000/api/`
+* Panel administracyjny: `http://localhost:8000/admin/`
+
+Dane demonstracyjne (konta klienta, recepcji i Managera, pokoje, rezerwacje, płatności):
+
+```bash
+docker compose exec backend python manage.py seed_demo
+```
+
+### Szybki start (bez Dockera)
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver
+```
+
+Frontend w drugim terminalu: `npm install && npm run dev` (proxy `/api` do backendu).
+
+### Konta demonstracyjne (tylko środowisko lokalne)
+
+| Rola | E-mail | Hasło |
+| :--- | :--- | :--- |
+| Klient | `jan.kowalski@example.com` | `Haslo123!` |
+| Recepcjonista | `recepcja@tatrzanskiwidok.pl` | `Recepcja123!` |
+| Manager | `manager@tatrzanskiwidok.pl` | `Manager123!` |
+
+### Testy backendu
+
+```bash
+cd backend
+python manage.py test tests -v 2
+```
+
+Testy integracyjne wymagają PostgreSQL 16 (m.in. test współbieżnych rezerwacji).
+

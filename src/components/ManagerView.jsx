@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useBooking } from '../context/BookingContext';
 import {
   BarChart3,
@@ -47,12 +47,21 @@ export const ManagerView = () => {
     updateStaffRole,
     updateReservationStatus,
     setActiveInvoice,
-    setActiveVoucher
+    setActiveVoucher,
+    reportData,
+    loadReports
   } = useBooking();
 
   const [activeTab, setActiveTab] = useState('reports'); // 'reports' | 'rooms' | 'staff' | 'payments'
   const [activeReportIndex, setActiveReportIndex] = useState(1); // 1 do 5 (zgodnie z PDF)
-  const [reportDate, setReportDate] = useState('2026-11-17');
+  const [reportDate, setReportDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
+  const [reportMonth, setReportMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 7);
+  });
 
   // Modal Pokoju (Dodawanie / Edycja) — pola zgodne z tabelą rooms w ERD
   const [showRoomModal, setShowRoomModal] = useState(false);
@@ -84,23 +93,42 @@ export const ManagerView = () => {
     imie: '',
     nazwisko: '',
     email: '',
-    rola: 'Recepcjonista'
+    rola: 'Recepcjonista',
+    password: ''
   });
 
   // --- WYLICZENIA DO 5 RAPORTÓW SYSTEMOWYCH (Rozdział 1.4 oraz 4 PDF) ---
+  // Dane pobierane są z REST API Django (agregacje PostgreSQL). Poniższe
+  // wyliczenia lokalne stanowią wyłącznie awaryjne dane do pierwszego renderu.
+  useEffect(() => {
+    loadReports({ date: reportDate, month: reportMonth });
+  }, [loadReports, reportDate, reportMonth, reservations.length, rooms.length]);
+
+  const serverDaily = reportData?.daily;
+  const serverMonthly = reportData?.monthly;
+  const serverOccupancy = reportData?.occupancy;
+  const serverRanking = reportData?.ranking;
+  const serverCancellations = reportData?.cancellations;
+
   // 1. Dzienny raport przyjazdów i wyjazdów (v_dzisiejszy_ruch_gosci)
-  const dailyReportIn = reservations.filter(
-    r => r.dataZameldowania === reportDate && r.status !== 'ANULOWANA'
+  const localDailyReportIn = reservations.filter(
+    r => r.dataZameldowania === reportDate && !['ANULOWANA', 'ODRZUCONA'].includes(r.status)
   );
-  const dailyReportOut = reservations.filter(
-    r => r.dataWymeldowania === reportDate && r.status !== 'ANULOWANA'
+  const localDailyReportOut = reservations.filter(
+    r => r.dataWymeldowania === reportDate && !['ANULOWANA', 'ODRZUCONA'].includes(r.status)
   );
+  const dailyReportIn = Array.isArray(serverDaily?.check_ins)
+    ? serverDaily.check_ins
+    : localDailyReportIn;
+  const dailyReportOut = Array.isArray(serverDaily?.check_outs)
+    ? serverDaily.check_outs
+    : localDailyReportOut;
 
   // 2. Miesięczny raport przychodów i płatności online (v_miesieczne_przychody_i_oblozenie)
   const completedPayments = reservations.filter(
     r => r.platnosc && r.platnosc.status === 'COMPLETED'
   );
-  const totalRevenue = completedPayments.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
+  const localTotalRevenue = completedPayments.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
 
   const revenueByMethod = completedPayments.reduce((acc, curr) => {
     const m = curr.platnosc.metodaPlatnosci || 'Inna';
@@ -115,28 +143,63 @@ export const ManagerView = () => {
   }, {});
 
   // Dane sformatowane dla wykresów Recharts w Panelu Managera
-  const methodChartData = Object.entries(revenueByMethod).map(([name, value]) => ({ name, value }));
-  const categoryChartData = Object.entries(revenueByCategory).map(([name, value]) => ({ name, value }));
+  const localMethodChartData = Object.entries(revenueByMethod).map(([name, value]) => ({ name, value }));
+  const localCategoryChartData = Object.entries(revenueByCategory).map(([name, value]) => ({ name, value }));
+  const methodChartData =
+    Array.isArray(serverMonthly?.by_method) && serverMonthly.by_method.length > 0
+      ? serverMonthly.by_method
+      : localMethodChartData;
+  const categoryChartData =
+    Array.isArray(serverMonthly?.by_category) && serverMonthly.by_category.length > 0
+      ? serverMonthly.by_category
+      : localCategoryChartData;
+  const totalRevenue =
+    typeof serverMonthly?.net_revenue === 'number' ? serverMonthly.net_revenue : localTotalRevenue;
+  const paidReservationsCount =
+    typeof serverMonthly?.completed_count === 'number'
+      ? serverMonthly.completed_count
+      : completedPayments.length;
+  const avgTransaction =
+    typeof serverMonthly?.avg_transaction === 'number'
+      ? serverMonthly.avg_transaction
+      : paidReservationsCount > 0
+        ? Math.round(totalRevenue / paidReservationsCount)
+        : 0;
 
   // 3. Raport obłożenia bazy noclegowej (Occupancy Rate)
   const activeRooms = rooms.filter(r => r.czyAktywny);
-  const activeRoomsCount = activeRooms.length;
-  const occupiedRoomsToday = reservations.filter(r => {
+  const localActiveRoomsCount = activeRooms.length;
+  const localOccupiedRoomsToday = reservations.filter(r => {
     if (['ANULOWANA', 'ODRZUCONA'].includes(r.status)) return false;
     const s = new Date(r.dataZameldowania);
     const e = new Date(r.dataWymeldowania);
     const t = new Date(reportDate);
     return t >= s && t < e;
   }).length;
-  const occupancyRate =
+  const activeRoomsCount =
+    typeof serverOccupancy?.active_rooms_count === 'number'
+      ? serverOccupancy.active_rooms_count
+      : localActiveRoomsCount;
+  const occupiedRoomsToday =
+    typeof serverOccupancy?.occupied_rooms_today === 'number'
+      ? serverOccupancy.occupied_rooms_today
+      : localOccupiedRoomsToday;
+  const localOccupancyRate =
     activeRoomsCount > 0 ? Math.min(100, Math.round((occupiedRoomsToday / activeRoomsCount) * 100)) : 0;
-  const occupancyChartData = [
+  const occupancyRate =
+    typeof serverOccupancy?.occupancy_rate === 'number'
+      ? serverOccupancy.occupancy_rate
+      : localOccupancyRate;
+  const localOccupancyChartData = [
     { name: 'Zajęte', value: occupiedRoomsToday },
     { name: 'Wolne', value: Math.max(0, activeRoomsCount - occupiedRoomsToday) }
   ];
+  const occupancyChartData = Array.isArray(serverOccupancy?.chart_data) && serverOccupancy.chart_data.length > 0
+    ? serverOccupancy.chart_data
+    : localOccupancyChartData;
 
   // Łączna liczba zarezerwowanych osobodni
-  const totalGuestNights = reservations
+  const localTotalGuestNights = reservations
     .filter(r => !['ANULOWANA', 'ODRZUCONA'].includes(r.status))
     .reduce((acc, r) => {
       const nights = Math.max(
@@ -145,9 +208,13 @@ export const ManagerView = () => {
       );
       return acc + nights * (r.liczbaGosci || 1);
     }, 0);
+  const totalGuestNights =
+    typeof serverOccupancy?.total_guest_nights === 'number'
+      ? serverOccupancy.total_guest_nights
+      : localTotalGuestNights;
 
   // 4. Ranking popularności pokoi i standardów (COUNT, SUM, AVG, GROUP BY)
-  const roomStats = rooms
+  const localRoomStats = rooms
     .map(room => {
       const roomRes = reservations.filter(
         r => Number(r.roomId) === Number(room.id) && !['ANULOWANA', 'ODRZUCONA'].includes(r.status)
@@ -171,12 +238,23 @@ export const ManagerView = () => {
       };
     })
     .sort((a, b) => b.totalEarnings - a.totalEarnings || b.reservationCount - a.reservationCount);
+  const roomStats =
+    Array.isArray(serverRanking?.rooms) && serverRanking.rooms.length > 0
+      ? serverRanking.rooms
+      : localRoomStats;
 
   // 5. Raport anulowanych rezerwacji i nieudanych transakcji
-  const canceledReservations = reservations.filter(
+  const localCanceledReservations = reservations.filter(
     r => r.status === 'ANULOWANA' || r.status === 'ODRZUCONA' || r.platnosc?.status === 'FAILED'
   );
-  const lostRevenue = canceledReservations.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
+  const localLostRevenue = localCanceledReservations.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
+  const canceledReservations = Array.isArray(serverCancellations?.rows)
+    ? serverCancellations.rows
+    : localCanceledReservations;
+  const lostRevenue =
+    typeof serverCancellations?.lost_revenue === 'number'
+      ? serverCancellations.lost_revenue
+      : localLostRevenue;
 
   // Obsługa CRUD Pokoi
   // Otwiera modal dodawania nowego pokoju lub edycji istniejącego
@@ -247,11 +325,19 @@ export const ManagerView = () => {
   };
 
   // Zapisuje nowe konto pracownika i resetuje formularz
-  const handleSaveStaff = (e) => {
+  const handleSaveStaff = async (e) => {
     e.preventDefault();
-    addStaff(staffFormData);
+    const created = await addStaff(staffFormData);
+    if (!created) return;
     setShowStaffModal(false);
-    setStaffFormData({ login: '', imie: '', nazwisko: '', email: '', rola: 'Recepcjonista' });
+    setStaffFormData({
+      login: '',
+      imie: '',
+      nazwisko: '',
+      email: '',
+      rola: 'Recepcjonista',
+      password: ''
+    });
   };
 
   return (
@@ -466,6 +552,15 @@ export const ManagerView = () => {
                       Perspektywa SQL: <code>v_miesieczne_przychody_i_oblozenie</code> &bull; Odbiorcy: Manager, Księgowość
                     </span>
                   </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <label htmlFor="report-month" style={{ fontSize: '0.8rem' }}>Miesiąc:</label>
+                    <input
+                      id="report-month"
+                      type="month"
+                      value={reportMonth}
+                      onChange={e => setReportMonth(e.target.value)}
+                    />
+                  </div>
                 </div>
 
                 <div className="stats-kpi-row">
@@ -476,13 +571,13 @@ export const ManagerView = () => {
                   </div>
                   <div className="kpi-card">
                     <span className="kpi-card__title">Liczba opłaconych rezerwacji</span>
-                    <span className="kpi-card__number">{completedPayments.length}</span>
+                    <span className="kpi-card__number">{paidReservationsCount}</span>
                     <span className="kpi-card__sub">Potwierdzone podpisem kryptograficznym Webhook</span>
                   </div>
                   <div className="kpi-card">
                     <span className="kpi-card__title">Średnia wartość transakcji</span>
                     <span className="kpi-card__number">
-                      {completedPayments.length > 0 ? Math.round(totalRevenue / completedPayments.length) : 0} PLN
+                      {avgTransaction.toLocaleString('pl-PL')} PLN
                     </span>
                     <span className="kpi-card__sub">Średni przychód na rezerwację</span>
                   </div>
@@ -1153,6 +1248,16 @@ export const ManagerView = () => {
                     required
                     value={staffFormData.email}
                     onChange={e => setStaffFormData(prev => ({ ...prev, email: e.target.value }))}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Hasło początkowe (opcjonalne, min. 8 znaków)</label>
+                  <input
+                    type="password"
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={staffFormData.password}
+                    onChange={e => setStaffFormData(prev => ({ ...prev, password: e.target.value }))}
                   />
                 </div>
                 <div className="form-group form-group--full">

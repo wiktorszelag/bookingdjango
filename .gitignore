@@ -32,3 +32,19 @@ lerna-debug.log*
 .env
 .env.local
 .env.*.local
+
+# Backend Python
+__pycache__/
+*.py[cod]
+.pylibs/
+.venv/
+.wheels/
+backend/staticfiles/
+backend/media/
+*.sqlite3
+
+# Lokalne narzędzia / notatki robocze
+.tmp/
+_doc_extract.txt
+_frontend_contract.md
+

@@ -1,20 +1,51 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { HOTEL_INFO } from '../data/mockData';
 import {
-  HOTEL_INFO,
-  INITIAL_ROOMS,
-  INITIAL_RESERVATIONS,
-  INITIAL_STAFF,
-  INITIAL_CATEGORIES,
-  INITIAL_REGISTERED_USERS
-} from '../data/mockData';
-import { TokenService, API_ENDPOINTS } from '../services/api';
+  TokenService,
+  API_ENDPOINTS,
+  apiRequest,
+  downloadDocument
+} from '../services/api';
 
 const BookingContext = createContext();
 
 const STORAGE_VERSION = 'v5';
+const USER_STORAGE_KEY = `booking_${STORAGE_VERSION}_user`;
+
+// Zamienia obiekt użytkownika zwrócony przez API na format używany przez interfejs
+const mapUser = (user) => ({
+  id: user.id,
+  email: user.email,
+  login: user.login,
+  imie: user.imie,
+  nazwisko: user.nazwisko,
+  telefon: user.telefon || '',
+  adres: user.adres || '',
+  daneFaktury: user.daneFaktury || '',
+  rola: user.rola || 'Klient',
+  jwtToken: TokenService.getAccessToken()
+});
+
+// Zwraca dzisiejszą datę w formacie RRRR-MM-DD (czas lokalny)
+const todayISO = () => {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  return new Date(now.getTime() - offset * 60 * 1000).toISOString().slice(0, 10);
+};
+
+// Dodaje dni do daty RRRR-MM-DD
+const addDaysISO = (isoDate, days) => {
+  const date = new Date(`${isoDate}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+const isTerminal = (status) => ['ANULOWANA', 'ODRZUCONA'].includes(status);
 
 // Główny provider stanu aplikacji (rezerwacje, pokoje, użytkownicy, routing SPA, dokumenty PDF)
 export const BookingProvider = ({ children }) => {
+  const initialDate = todayISO();
+
   // Jednorazowe czyszczenie przestarzałych kluczy ze starszych wersji
   useEffect(() => {
     const ver = localStorage.getItem('booking_schema_version');
@@ -28,7 +59,6 @@ export const BookingProvider = ({ children }) => {
       localStorage.removeItem('booking_v4_staff');
       localStorage.removeItem('booking_v4_reg_users');
       localStorage.removeItem('booking_v4_reviews');
-      localStorage.removeItem('booking_v4_user');
       localStorage.setItem('booking_schema_version', STORAGE_VERSION);
     }
   }, []);
@@ -36,68 +66,26 @@ export const BookingProvider = ({ children }) => {
   // Aktualnie zalogowany użytkownik (Klient / Recepcjonista / Manager)
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_user`);
-      return saved ? JSON.parse(saved) : null;
+      const saved = localStorage.getItem(USER_STORAGE_KEY);
+      if (!saved || !TokenService.getAccessToken()) return null;
+      return JSON.parse(saved);
     } catch {
       return null;
     }
   });
 
-  const [registeredUsers, setRegisteredUsers] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_reg_users`);
-      return saved ? JSON.parse(saved) : INITIAL_REGISTERED_USERS;
-    } catch {
-      return INITIAL_REGISTERED_USERS;
-    }
-  });
-
-  const [categories, setCategories] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_categories`);
-      return saved ? JSON.parse(saved) : INITIAL_CATEGORIES;
-    } catch {
-      return INITIAL_CATEGORIES;
-    }
-  });
-
-  const [rooms, setRooms] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_rooms`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].numerPokoju) {
-          return parsed;
-        }
-      }
-      return INITIAL_ROOMS;
-    } catch {
-      return INITIAL_ROOMS;
-    }
-  });
-
-  const [reservations, setReservations] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_reservations`);
-      return saved ? JSON.parse(saved) : INITIAL_RESERVATIONS;
-    } catch {
-      return INITIAL_RESERVATIONS;
-    }
-  });
-
-  const [staff, setStaff] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_staff`);
-      return saved ? JSON.parse(saved) : INITIAL_STAFF;
-    } catch {
-      return INITIAL_STAFF;
-    }
-  });
+  const [categories, setCategories] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [availabilityMap, setAvailabilityMap] = useState({});
+  const [availabilityDates, setAvailabilityDates] = useState({ checkIn: null, checkOut: null });
+  const [reportData, setReportData] = useState({});
 
   // Kryteria wyszukiwania (zgodne z dokumentacją: check_in, check_out, liczba gości, kategoria)
   const [searchCriteria, setSearchCriteria] = useState({
-    checkIn: '2026-11-20',
-    checkOut: '2026-11-23',
+    checkIn: initialDate,
+    checkOut: addDaysISO(initialDate, 3),
     guests: 2,
     categoryId: 'all'
   });
@@ -109,13 +97,16 @@ export const BookingProvider = ({ children }) => {
   const [currentEndpoint, setCurrentEndpoint] = useState('/');
   const [activePaymentReservation, setActivePaymentReservation] = useState(null);
 
+  const isManager = currentUser?.rola === 'Manager';
+  const isReceptionStaff = isManager || currentUser?.rola === 'Recepcjonista';
+
   // Nawigacja zmieniająca zarówno widok SPA jak i URL w pasku przeglądarki (History API)
   const navigateTo = (viewName, customUrl = null, paymentRes = null) => {
     const defaultUrls = {
-      'guest': '/',
+      guest: '/',
       'client-panel': '/client/reservations',
-      'receptionist': '/reception',
-      'manager': '/manager',
+      receptionist: '/reception',
+      manager: '/manager',
       'payment-gateway': '/payment-gateway/session',
       'booking-confirmation': '/booking-confirmation/confirmed'
     };
@@ -190,253 +181,296 @@ export const BookingProvider = ({ children }) => {
   const [toast, setToast] = useState(null);
 
   // Wyświetla tymczasowy komunikat Toast w prawym górnym rogu na 4 sekundy
-  const showNotification = (message, type = 'success') => {
+  const showNotification = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => {
       setToast(prev => (prev && Date.now() - prev.id >= 3800 ? null : prev));
     }, 4000);
-  };
+  }, []);
 
-  // Synchronizacja z localStorage
+  // Zapamiętuje zalogowanego użytkownika w localStorage
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem(`booking_${STORAGE_VERSION}_user`, JSON.stringify(currentUser));
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
     } else {
-      localStorage.removeItem(`booking_${STORAGE_VERSION}_user`);
+      localStorage.removeItem(USER_STORAGE_KEY);
     }
   }, [currentUser]);
 
-  useEffect(() => {
-    localStorage.setItem(`booking_${STORAGE_VERSION}_reg_users`, JSON.stringify(registeredUsers));
-  }, [registeredUsers]);
+  // --- POBIERANIE DANYCH Z REST API -----------------------------------------
 
-  useEffect(() => {
-    localStorage.setItem(`booking_${STORAGE_VERSION}_categories`, JSON.stringify(categories));
-  }, [categories]);
+  // Pobiera katalog pokoi wraz z informacją o dostępności w wybranym terminie
+  const refreshRooms = useCallback(async () => {
+    const params = new URLSearchParams({
+      check_in: searchCriteria.checkIn,
+      check_out: searchCriteria.checkOut,
+      include_unavailable: 'true'
+    });
+    if (isReceptionStaff) params.set('include_inactive', 'true');
+    try {
+      const data = await apiRequest(`${API_ENDPOINTS.ROOMS_LIST}?${params.toString()}`);
+      const list = Array.isArray(data) ? data : [];
+      setRooms(list);
+      const map = {};
+      list.forEach(room => {
+        map[room.id] = room.dostepny !== false;
+      });
+      setAvailabilityMap(map);
+      setAvailabilityDates({ checkIn: searchCriteria.checkIn, checkOut: searchCriteria.checkOut });
+    } catch (error) {
+      showNotification(`Nie udało się pobrać oferty pokoi: ${error.message}`, 'info');
+      setRooms([]);
+    }
+  }, [searchCriteria.checkIn, searchCriteria.checkOut, isReceptionStaff, showNotification]);
 
-  useEffect(() => {
-    localStorage.setItem(`booking_${STORAGE_VERSION}_rooms`, JSON.stringify(rooms));
-  }, [rooms]);
+  // Pobiera kategorie standardów
+  const refreshCategories = useCallback(async () => {
+    try {
+      const data = await apiRequest(API_ENDPOINTS.CATEGORIES_LIST);
+      setCategories(Array.isArray(data) ? data : []);
+    } catch {
+      setCategories([]);
+    }
+  }, []);
 
-  useEffect(() => {
-    localStorage.setItem(`booking_${STORAGE_VERSION}_reservations`, JSON.stringify(reservations));
-  }, [reservations]);
+  // Pobiera rezerwacje: klient widzi własne, personel wszystkie
+  const refreshReservations = useCallback(async () => {
+    if (!currentUser) {
+      setReservations([]);
+      return;
+    }
+    const endpoint = isReceptionStaff
+      ? API_ENDPOINTS.RESERVATIONS_ALL
+      : API_ENDPOINTS.RESERVATIONS_MY;
+    try {
+      const data = await apiRequest(endpoint);
+      setReservations(Array.isArray(data) ? data : []);
+    } catch (error) {
+      if (error.status !== 401) {
+        showNotification(`Nie udało się pobrać rezerwacji: ${error.message}`, 'info');
+      }
+      setReservations([]);
+    }
+  }, [currentUser, isReceptionStaff, showNotification]);
 
+  // Pobiera listę pracowników (tylko Manager)
+  const refreshStaff = useCallback(async () => {
+    if (!isManager) {
+      setStaff([]);
+      return;
+    }
+    try {
+      const data = await apiRequest(API_ENDPOINTS.STAFF_LIST);
+      setStaff(Array.isArray(data) ? data : []);
+    } catch {
+      setStaff([]);
+    }
+  }, [isManager]);
+
+  // Pobiera pięć raportów systemowych (tylko Manager)
+  const loadReports = useCallback(async ({ date, month } = {}) => {
+    if (!isManager) return;
+    const dailyQuery = date ? `?date=${encodeURIComponent(date)}` : '';
+    const monthlyQuery = month ? `?month=${encodeURIComponent(month)}` : '';
+    const occupancyQuery = date ? `?date=${encodeURIComponent(date)}` : '';
+    const requests = [
+      ['daily', `${API_ENDPOINTS.REPORT_DAILY_TRAFFIC}${dailyQuery}`],
+      ['monthly', `${API_ENDPOINTS.REPORT_MONTHLY_REVENUE}${monthlyQuery}`],
+      ['occupancy', `${API_ENDPOINTS.REPORT_OCCUPANCY_RATE}${occupancyQuery}`],
+      ['ranking', API_ENDPOINTS.REPORT_ROOM_RANKING],
+      ['cancellations', API_ENDPOINTS.REPORT_CANCELLATIONS]
+    ];
+    const results = await Promise.allSettled(requests.map(([, url]) => apiRequest(url)));
+    setReportData(prev => {
+      const next = { ...prev };
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          next[requests[index][0]] = result.value;
+        }
+      });
+      return next;
+    });
+  }, [isManager]);
+
+  // Weryfikuje zapisany token JWT i odświeża dane po odświeżeniu strony
   useEffect(() => {
-    localStorage.setItem(`booking_${STORAGE_VERSION}_staff`, JSON.stringify(staff));
-  }, [staff]);
+    let active = true;
+    const verify = async () => {
+      if (TokenService.getAccessToken()) {
+        try {
+          const me = await apiRequest(API_ENDPOINTS.AUTH_ME);
+          if (active) setCurrentUser(mapUser(me));
+        } catch {
+          TokenService.clearTokens();
+          if (active) setCurrentUser(null);
+        }
+      }
+    };
+    verify();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Pobiera katalog przy zmianie kryteriów wyszukiwania lub roli użytkownika
+  useEffect(() => {
+    refreshRooms();
+  }, [refreshRooms, searchCriteria.checkIn, searchCriteria.checkOut, currentUser?.rola]);
+
+  // Pobiera rezerwacje po zmianie użytkownika
+  useEffect(() => {
+    refreshReservations();
+  }, [refreshReservations, currentUser?.id]);
+
+  // Kategorie są publiczne - pobierane raz
+  useEffect(() => {
+    refreshCategories();
+  }, [refreshCategories]);
+
+  // Lista pracowników dotyczy wyłącznie Managera
+  useEffect(() => {
+    refreshStaff();
+  }, [refreshStaff]);
 
   // --- AUTORYZACJA JWT (POST /api/auth/token/ oraz POST /api/auth/register/) ---
-  // Weryfikuje dane logowania klienta lub pracownika, generuje tokeny JWT i przekierowuje do odpowiedniego panelu
-  const loginUser = (identifier, password) => {
-    const cleanId = identifier.trim().toLowerCase();
+  // Weryfikuje dane logowania w Django, zapisuje tokeny JWT i przekierowuje do panelu
+  const loginUser = async (identifier, password) => {
+    try {
+      const data = await apiRequest(API_ENDPOINTS.AUTH_LOGIN, {
+        method: 'POST',
+        body: JSON.stringify({ email: identifier.trim(), password })
+      });
+      TokenService.setTokens(data.access, data.refresh);
+      const userObj = mapUser(data.user);
+      setCurrentUser(userObj);
+      setAuthModal(null);
 
-    const foundUser = registeredUsers.find(u => u.email.toLowerCase() === cleanId);
-    const foundStaff = staff.find(
-      s => s.email.toLowerCase() === cleanId || s.login.toLowerCase() === cleanId
-    );
+      const fullName = `${userObj.imie} ${userObj.nazwisko}`.trim();
+      if (userObj.rola === 'Recepcjonista') {
+        navigateTo('receptionist', '/reception');
+        showNotification(`[POST ${API_ENDPOINTS.AUTH_LOGIN}] Zalogowano do Panelu Recepcji (${fullName})`);
+      } else if (userObj.rola === 'Manager') {
+        navigateTo('manager', '/manager');
+        showNotification(`[POST ${API_ENDPOINTS.AUTH_LOGIN}] Zalogowano do Panelu Managera (${fullName})`);
+      } else {
+        showNotification(`[POST ${API_ENDPOINTS.AUTH_LOGIN}] Zalogowano pomyślnie jako ${fullName}`);
+      }
 
-    if (foundStaff && !foundStaff.czyAktywny) {
-      return {
-        success: false,
-        error: 'Konto tego pracownika zostało zablokowane przez Managera.'
-      };
+      return { success: true, user: userObj };
+    } catch (error) {
+      return { success: false, error: error.message };
     }
-
-    if (!foundUser && !foundStaff) {
-      return {
-        success: false,
-        error: 'Nie znaleziono konta o podanym adresie e-mail lub loginie.'
-      };
-    }
-
-    if (foundUser && foundUser.password && password !== foundUser.password) {
-      return {
-        success: false,
-        error: 'Wprowadzone hasło jest nieprawidłowe.'
-      };
-    }
-
-    const account = foundUser || foundStaff;
-    const role = account.rola || 'Klient';
-    const fullName = `${account.imie} ${account.nazwisko}`.trim();
-
-    const accessPayload = {
-      token_type: 'access',
-      user_id: account.id,
-      email: account.email,
-      role,
-      name: fullName,
-      exp: Math.floor(Date.now() / 1000) + 3600
-    };
-    const accessToken = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(unescape(encodeURIComponent(JSON.stringify(accessPayload))))}.django_jwt_sig`;
-    const refreshToken = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(unescape(encodeURIComponent(JSON.stringify({ ...accessPayload, token_type: 'refresh' }))))}.django_refresh_sig`;
-
-    TokenService.setTokens(accessToken, refreshToken);
-
-    const userObj = {
-      id: account.id,
-      email: account.email,
-      login: account.login || account.email.split('@')[0],
-      imie: account.imie,
-      nazwisko: account.nazwisko,
-      telefon: account.telefon || '+48 600 100 200',
-      adres: account.adres || 'ul. Marszałkowska 10, 00-001 Warszawa',
-      daneFaktury: account.daneFaktury || '',
-      rola: role,
-      jwtToken: accessToken
-    };
-
-    setCurrentUser(userObj);
-    setAuthModal(null);
-
-    if (role === 'Recepcjonista') {
-      navigateTo('receptionist', '/reception');
-      showNotification(`[POST ${API_ENDPOINTS.AUTH_LOGIN}] Zalogowano do Panelu Recepcji (${fullName})`);
-    } else if (role === 'Manager') {
-      navigateTo('manager', '/manager');
-      showNotification(`[POST ${API_ENDPOINTS.AUTH_LOGIN}] Zalogowano do Panelu Managera (${fullName})`);
-    } else {
-      showNotification(`[POST ${API_ENDPOINTS.AUTH_LOGIN}] Zalogowano pomyślnie jako ${fullName}`);
-    }
-
-    return { success: true, user: userObj };
   };
 
-  // Rejestruje nowe konto klienta, zapisuje je w stanie i automatycznie loguje użytkownika
-  const registerUser = (userData) => {
-    const cleanEmail = userData.email.trim().toLowerCase();
-    const exists =
-      registeredUsers.some(u => u.email.toLowerCase() === cleanEmail) ||
-      staff.some(s => s.email.toLowerCase() === cleanEmail);
-
-    if (exists) {
-      return {
-        success: false,
-        error: 'Konto z tym adresem e-mail już istnieje w systemie. Przejdź do logowania.'
-      };
+  // Rejestruje nowe konto klienta w backendzie i automatycznie loguje użytkownika
+  const registerUser = async (userData) => {
+    try {
+      const data = await apiRequest(API_ENDPOINTS.AUTH_REGISTER, {
+        method: 'POST',
+        body: JSON.stringify({
+          imie: userData.imie.trim(),
+          nazwisko: userData.nazwisko.trim(),
+          email: userData.email.trim(),
+          telefon: userData.telefon.trim(),
+          adres: userData.adres.trim(),
+          daneFaktury: (userData.daneFaktury || '').trim(),
+          password: userData.password
+        })
+      });
+      TokenService.setTokens(data.access, data.refresh);
+      const userObj = mapUser(data.user);
+      setCurrentUser(userObj);
+      setAuthModal(null);
+      showNotification(`[POST ${API_ENDPOINTS.AUTH_REGISTER}] Konto utworzone! Witamy, ${userObj.imie}.`);
+      return { success: true, user: userObj };
+    } catch (error) {
+      return { success: false, error: error.message };
     }
-
-    const newUser = {
-      id: Date.now(),
-      email: userData.email.trim(),
-      password: userData.password,
-      imie: userData.imie.trim(),
-      nazwisko: userData.nazwisko.trim(),
-      telefon: userData.telefon.trim(),
-      adres: userData.adres.trim(),
-      daneFaktury: (userData.daneFaktury || '').trim(),
-      rola: 'Klient',
-      createdAt: new Date().toISOString()
-    };
-
-    setRegisteredUsers(prev => [...prev, newUser]);
-
-    const accessPayload = {
-      token_type: 'access',
-      user_id: newUser.id,
-      email: newUser.email,
-      role: 'Klient',
-      exp: Math.floor(Date.now() / 1000) + 3600
-    };
-    const accessToken = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(unescape(encodeURIComponent(JSON.stringify(accessPayload))))}.django_jwt_sig`;
-    TokenService.setTokens(accessToken, accessToken);
-
-    const userObj = {
-      ...newUser,
-      jwtToken: accessToken
-    };
-
-    setCurrentUser(userObj);
-    setAuthModal(null);
-    showNotification(`[POST ${API_ENDPOINTS.AUTH_REGISTER}] Konto utworzone! Witamy, ${newUser.imie}.`);
-    return { success: true, user: userObj };
   };
 
   // Wylogowuje użytkownika, czyści tokeny JWT i wraca do widoku publicznego
   const logout = () => {
     TokenService.clearTokens();
     setCurrentUser(null);
+    setReservations([]);
+    setStaff([]);
+    setReportData({});
     navigateTo('guest', '/');
     showNotification('Wylogowano z systemu.', 'info');
   };
 
   // --- ALGORYTM KONTROLI DOSTĘPNOŚCI (Eliminacja Overbookingu) ---
-  // Sprawdza czy pokój jest wolny w podanym przedziale dat (pomijając anulowane, odrzucone i opcjonalnie edytowaną rezerwację)
-  const isRoomAvailable = (roomId, checkIn, checkOut, excludeReservationId = null) => {
+  // Sprawdza lokalnie kolizję terminów na podstawie wczytanych rezerwacji
+  const hasLocalOverlap = (roomId, checkIn, checkOut, excludeReservationId = null) => {
     const start = new Date(checkIn);
     const end = new Date(checkOut);
     if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) return false;
-
-    return !reservations.some(res => {
+    return reservations.some(res => {
       if (Number(res.roomId) !== Number(roomId)) return false;
       if (excludeReservationId && Number(res.id) === Number(excludeReservationId)) return false;
-      if (['ANULOWANA', 'ODRZUCONA'].includes(res.status)) return false;
-
-      const resStart = new Date(res.dataZameldowania);
-      const resEnd = new Date(res.dataWymeldowania);
-      return resStart < end && resEnd > start;
+      if (isTerminal(res.status)) return false;
+      return new Date(res.dataZameldowania) < end && new Date(res.dataWymeldowania) > start;
     });
   };
 
+  // Sprawdza dostępność pokoju: korzysta z danych serwera dla wybranego terminu
+  const isRoomAvailable = (roomId, checkIn, checkOut, excludeReservationId = null) => {
+    const mapMatches =
+      availabilityDates.checkIn === checkIn && availabilityDates.checkOut === checkOut;
+    if (mapMatches && roomId in availabilityMap) {
+      if (availabilityMap[roomId]) return true;
+      // Edytowana rezerwacja nie powinna blokować sama siebie
+      return Boolean(excludeReservationId) && !hasLocalOverlap(roomId, checkIn, checkOut, excludeReservationId);
+    }
+    return !hasLocalOverlap(roomId, checkIn, checkOut, excludeReservationId);
+  };
+
   // --- TWORZENIE REZERWACJI ---
-  // Tworzy nowy obiekt rezerwacji wraz z kodem potwierdzenia i danymi transakcji płatniczej
-  const createReservation = (reservationData, options = {}) => {
-    const {
-      initialStatus = 'POTWIERDZONA_OPLACONA',
-      paymentStatus = 'COMPLETED'
-    } = options;
-
-    const newId = Date.now();
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    const numerPotwierdzenia = `#BK-2026-${randomCode}`;
-    const prefix = paymentStatus === 'COMPLETED' ? 'PAY-OK' : paymentStatus === 'FAILED' ? 'PAY-ERR' : 'PAY-SES';
-    const transactionId = `${prefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-
-    const newRes = {
-      id: newId,
-      numerPotwierdzenia,
+  // Tworzy rezerwację w backendzie (cena i status wyliczane są po stronie serwera)
+  const createReservation = async (reservationData, options = {}) => {
+    const isWalkIn = options.initialStatus === 'ZAMELDOWANA';
+    const payload = {
       roomId: Number(reservationData.roomId),
-      roomNazwa: reservationData.roomNazwa,
-      kategoria: reservationData.kategoria,
       klient: reservationData.klient,
       dataZameldowania: reservationData.dataZameldowania,
       dataWymeldowania: reservationData.dataWymeldowania,
       liczbaGosci: Number(reservationData.liczbaGosci),
-      kwotaCalkowita: Number(reservationData.kwotaCalkowita),
-      status: initialStatus,
-      uwagi: reservationData.uwagi || '',
-      createdAt: new Date().toISOString(),
-      platnosc: {
-        idTransakcji: transactionId,
-        kwota: Number(reservationData.kwotaCalkowita),
-        waluta: 'PLN',
-        metodaPlatnosci: reservationData.metodaPlatnosci || 'BLIK',
-        status: paymentStatus,
-        dataKsiegowania: paymentStatus === 'COMPLETED' ? new Date().toISOString() : null
-      }
+      metodaPlatnosci: reservationData.metodaPlatnosci || 'BLIK',
+      uwagi: reservationData.uwagi || ''
     };
 
-    setReservations(prev => [newRes, ...prev]);
-    return newRes;
-  };
-
-  // KROK 3 & 4 (Diagram Sekwencji str. 22 PDF):
-  // POST /api/reservations -> tworzy rezerwację ze statusem OCZEKUJE_NA_PLATNOSC (PENDING)
-  // i przekierowuje na endpoint bramki płatniczej /payment-gateway/:transactionId
-  const initiateReservationAndRedirectToGateway = (reservationData) => {
-    const pendingRes = createReservation(reservationData, {
-      initialStatus: 'OCZEKUJE_NA_PLATNOSC',
-      paymentStatus: 'PENDING'
+    const endpoint = isWalkIn ? API_ENDPOINTS.RECEPTION_WALK_IN : API_ENDPOINTS.RESERVATIONS_CREATE;
+    const created = await apiRequest(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(payload)
     });
 
-    const gatewayEndpoint = `/payment-gateway/${pendingRes.platnosc.idTransakcji}`;
+    setReservations(prev => [created, ...prev.filter(item => item.id !== created.id)]);
+    refreshRooms();
     showNotification(
-      `[POST ${API_ENDPOINTS.RESERVATIONS_CREATE} -> 201 Created] Przekierowanie do bramki płatniczej...`,
-      'info'
+      isWalkIn
+        ? `[POST ${endpoint}] Zarejestrowano rezerwację walk-in ${created.numerPotwierdzenia}.`
+        : `[POST ${endpoint} -> 201 Created] Utworzono rezerwację ${created.numerPotwierdzenia}.`
     );
-    navigateTo('payment-gateway', gatewayEndpoint, pendingRes);
-    return pendingRes;
+    return created;
+  };
+
+  // KROK 3 & 4: POST /api/reservations -> status OCZEKUJE_NA_PLATNOSC
+  // i przekierowanie na endpoint bramki płatniczej /payment-gateway/:transactionId
+  const initiateReservationAndRedirectToGateway = async (reservationData) => {
+    try {
+      const pendingRes = await createReservation(reservationData);
+      const transactionId = pendingRes.platnosc?.idTransakcji || `PAY-SES-${pendingRes.id}`;
+      showNotification(
+        `[POST ${API_ENDPOINTS.RESERVATIONS_CREATE} -> 201 Created] Przekierowanie do bramki płatniczej...`,
+        'info'
+      );
+      navigateTo('payment-gateway', `/payment-gateway/${transactionId}`, pendingRes);
+      return pendingRes;
+    } catch (error) {
+      showNotification(`Nie udało się utworzyć rezerwacji: ${error.message}`, 'info');
+      return null;
+    }
   };
 
   // Otwarcie bramki płatniczej dla istniejącej rezerwacji oczekującej na płatność
@@ -445,46 +479,40 @@ export const BookingProvider = ({ children }) => {
     navigateTo('payment-gateway', `/payment-gateway/${txId}`, res);
   };
 
-  // KROK 5 & 6 (Diagram Sekwencji str. 22 PDF):
-  // POST /api/payments/webhook/ -> odbiera status COMPLETED lub FAILED z bramki płatniczej,
-  // aktualizuje status w bazie danych i przekierowuje na /booking-confirmation/:code
-  const processPaymentWebhook = (resId, webhookStatus = 'COMPLETED', paymentMethod = 'BLIK') => {
-    let updatedResObj = null;
+  // KROK 5 & 6: POST /api/payments/simulate/ (podpisany webhook po stronie serwera)
+  // -> aktualizacja statusu w PostgreSQL i przekierowanie na /booking-confirmation/:code
+  const processPaymentWebhook = async (resId, webhookStatus = 'COMPLETED', paymentMethod = 'BLIK') => {
+    const reservation =
+      reservations.find(res => Number(res.id) === Number(resId)) || activePaymentReservation;
+    if (!reservation || !reservation.platnosc) {
+      showNotification('Nie znaleziono aktywnej sesji płatniczej.', 'info');
+      return;
+    }
 
-    setReservations(prev =>
-      prev.map(res => {
-        if (res.id !== resId) return res;
+    try {
+      const data = await apiRequest(API_ENDPOINTS.PAYMENT_SIMULATE, {
+        method: 'POST',
+        body: JSON.stringify({
+          transaction_id: reservation.platnosc.idTransakcji,
+          status: webhookStatus,
+          payment_method: paymentMethod || reservation.platnosc.metodaPlatnosci,
+          session_token: reservation.platnosc.tokenPlatnosci || ''
+        })
+      });
 
-        const isSuccess = webhookStatus === 'COMPLETED';
-        const newStatus = isSuccess ? 'POTWIERDZONA_OPLACONA' : 'ODRZUCONA';
-        const newTxId = isSuccess
-          ? res.platnosc.idTransakcji.replace('PAY-SES-', 'PAY-OK-').replace('PAY-PEND-', 'PAY-OK-')
-          : res.platnosc.idTransakcji.replace('PAY-SES-', 'PAY-ERR-');
-
-        updatedResObj = {
-          ...res,
-          status: newStatus,
-          platnosc: {
-            ...res.platnosc,
-            idTransakcji: newTxId,
-            metodaPlatnosci: paymentMethod || res.platnosc.metodaPlatnosci,
-            status: isSuccess ? 'COMPLETED' : 'FAILED',
-            dataKsiegowania: isSuccess ? new Date().toISOString() : null
-          }
-        };
-
-        return updatedResObj;
-      })
-    );
-
-    if (updatedResObj) {
-      setActivePaymentReservation(updatedResObj);
-      const codeClean = updatedResObj.numerPotwierdzenia.replace('#', '');
-      navigateTo('booking-confirmation', `/booking-confirmation/${codeClean}`, updatedResObj);
+      const updated = data.reservation;
+      setReservations(prev =>
+        prev.map(item => (Number(item.id) === Number(updated.id) ? updated : item))
+      );
+      setActivePaymentReservation(updated);
+      const codeClean = updated.numerPotwierdzenia.replace('#', '');
+      navigateTo('booking-confirmation', `/booking-confirmation/${codeClean}`, updated);
+      refreshRooms();
+      refreshReservations();
 
       if (webhookStatus === 'COMPLETED') {
         showNotification(
-          `[WEBHOOK POST ${API_ENDPOINTS.PAYMENT_WEBHOOK}] Płatność COMPLETED! Rezerwacja ${updatedResObj.numerPotwierdzenia} opłacona.`
+          `[WEBHOOK POST ${API_ENDPOINTS.PAYMENT_WEBHOOK}] Płatność COMPLETED! Rezerwacja ${updated.numerPotwierdzenia} opłacona.`
         );
       } else {
         showNotification(
@@ -492,156 +520,184 @@ export const BookingProvider = ({ children }) => {
           'info'
         );
       }
+    } catch (error) {
+      showNotification(`Błąd płatności: ${error.message}`, 'info');
     }
   };
 
-  // Zmiana statusu rezerwacji
-  const updateReservationStatus = (resId, newStatus) => {
-    setReservations(prev =>
-      prev.map(res => {
-        if (res.id !== resId) return res;
-
-        let updatedPlatnosc = { ...res.platnosc };
-        if (newStatus === 'POTWIERDZONA_OPLACONA' && updatedPlatnosc.status !== 'COMPLETED') {
-          updatedPlatnosc.status = 'COMPLETED';
-          updatedPlatnosc.dataKsiegowania = new Date().toISOString();
-        } else if (newStatus === 'ANULOWANA' && updatedPlatnosc.status === 'COMPLETED') {
-          updatedPlatnosc.status = 'REFUNDED';
-        } else if (newStatus === 'ODRZUCONA') {
-          updatedPlatnosc.status = 'FAILED';
-        }
-
-        return {
-          ...res,
-          status: newStatus,
-          platnosc: updatedPlatnosc
-        };
-      })
-    );
-    showNotification(`[PATCH ${API_ENDPOINTS.RESERVATION_STATUS(resId)}] Status zmieniony na: ${newStatus}`);
-  };
-
-  // Edycja danych rezerwacji i klienta
-  const updateReservationDetails = (resId, updatedFields) => {
-    const targetRes = reservations.find(r => r.id === resId);
-    if (!targetRes) return { success: false, error: 'Nie znaleziono rezerwacji.' };
-
-    const newRoomId = Number(updatedFields.roomId || targetRes.roomId);
-    const newCheckIn = updatedFields.dataZameldowania || targetRes.dataZameldowania;
-    const newCheckOut = updatedFields.dataWymeldowania || targetRes.dataWymeldowania;
-
-    if (!isRoomAvailable(newRoomId, newCheckIn, newCheckOut, resId)) {
-      return {
-        success: false,
-        error: 'Wybrany pokój jest już zarezerwowany w nowym przedziale dat (kolizja terminów).'
-      };
+  // Zmiana statusu rezerwacji przez API (PATCH /api/reservations/:id/status/)
+  const updateReservationStatus = async (resId, newStatus) => {
+    try {
+      const updated = await apiRequest(API_ENDPOINTS.RESERVATION_STATUS(resId), {
+        method: 'PATCH',
+        body: JSON.stringify({ status: newStatus })
+      });
+      setReservations(prev =>
+        prev.map(res => (Number(res.id) === Number(updated.id) ? updated : res))
+      );
+      refreshRooms();
+      showNotification(`[PATCH ${API_ENDPOINTS.RESERVATION_STATUS(resId)}] Status zmieniony na: ${updated.status}`);
+      return { success: true, reservation: updated };
+    } catch (error) {
+      showNotification(`Nie udało się zmienić statusu: ${error.message}`, 'info');
+      return { success: false, error: error.message };
     }
-
-    const roomObj = rooms.find(r => r.id === newRoomId);
-    const dIn = new Date(newCheckIn);
-    const dOut = new Date(newCheckOut);
-    const nights = Math.max(1, Math.ceil((dOut - dIn) / (1000 * 60 * 60 * 24)));
-    const newTotal = roomObj ? nights * roomObj.cenaZaDobe : targetRes.kwotaCalkowita;
-
-    setReservations(prev =>
-      prev.map(res => {
-        if (res.id !== resId) return res;
-        return {
-          ...res,
-          roomId: newRoomId,
-          roomNazwa: roomObj ? roomObj.nazwa : res.roomNazwa,
-          kategoria: roomObj ? roomObj.kategoria : res.kategoria,
-          dataZameldowania: newCheckIn,
-          dataWymeldowania: newCheckOut,
-          liczbaGosci: Number(updatedFields.liczbaGosci ?? res.liczbaGosci),
-          kwotaCalkowita: newTotal,
-          uwagi: updatedFields.uwagi ?? res.uwagi,
-          klient: {
-            ...res.klient,
-            ...(updatedFields.klient || {})
-          },
-          platnosc: {
-            ...res.platnosc,
-            kwota: newTotal
-          }
-        };
-      })
-    );
-
-    showNotification(`[PUT ${API_ENDPOINTS.RESERVATION_DETAIL(resId)}] Zaktualizowano dane rezerwacji ${targetRes.numerPotwierdzenia}`);
-    return { success: true };
   };
 
-  // Anuluje wskazaną rezerwację i aktualizuje status płatności na REFUNDED jeśli była opłacona
+  // Edycja danych rezerwacji i klienta (PUT/PATCH /api/reservations/:id/)
+  const updateReservationDetails = async (resId, updatedFields) => {
+    try {
+      const updated = await apiRequest(API_ENDPOINTS.RESERVATION_DETAIL(resId), {
+        method: 'PATCH',
+        body: JSON.stringify(updatedFields)
+      });
+      setReservations(prev =>
+        prev.map(res => (Number(res.id) === Number(updated.id) ? updated : res))
+      );
+      refreshRooms();
+      showNotification(`[PUT ${API_ENDPOINTS.RESERVATION_DETAIL(resId)}] Zaktualizowano dane rezerwacji ${updated.numerPotwierdzenia}`);
+      return { success: true, reservation: updated };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  // Anuluje wskazaną rezerwację (backend zwraca środki, jeśli rezerwacja była opłacona)
   const cancelReservation = (resId) => {
-    updateReservationStatus(resId, 'ANULOWANA');
+    return updateReservationStatus(resId, 'ANULOWANA');
   };
 
   // --- ZARZĄDZANIE POKOJAMI I KATEGORIAMI (CRUD Managera) ---
-  // Dodaje nowy pokój do katalogu hotelu (zgodnie z tabelą rooms w ERD)
-  const addRoom = (roomData) => {
-    const newId = Number(roomData.numerPokoju) || Date.now();
-    const newRoom = {
-      ...roomData,
-      id: newId,
-      cenaZaDobe: Number(roomData.cenaZaDobe),
-      pojemnosc: Number(roomData.pojemnosc)
-    };
-    setRooms(prev => [...prev, newRoom]);
-    showNotification(`[POST ${API_ENDPOINTS.ROOMS_LIST}] Dodano nowy pokój: ${newRoom.nazwa}`);
+  const addRoom = async (roomData) => {
+    try {
+      const created = await apiRequest(API_ENDPOINTS.ROOMS_LIST, {
+        method: 'POST',
+        body: JSON.stringify(roomData)
+      });
+      await refreshRooms();
+      showNotification(`[POST ${API_ENDPOINTS.ROOMS_LIST}] Dodano nowy pokój: ${created.nazwa}`);
+      return created;
+    } catch (error) {
+      showNotification(`Nie udało się dodać pokoju: ${error.message}`, 'info');
+      return null;
+    }
   };
 
-  // Aktualizuje parametry istniejącego pokoju (cena, status aktywności, opis itp.)
-  const updateRoom = (roomId, updatedFields) => {
-    setRooms(prev =>
-      prev.map(r => (r.id === roomId ? { ...r, ...updatedFields } : r))
-    );
-    showNotification(`[PATCH ${API_ENDPOINTS.ROOM_DETAIL(roomId)}] Zapisano zmiany w konfiguracji pokoju.`);
+  const updateRoom = async (roomId, updatedFields) => {
+    try {
+      const updated = await apiRequest(API_ENDPOINTS.ROOM_DETAIL(roomId), {
+        method: 'PATCH',
+        body: JSON.stringify(updatedFields)
+      });
+      setRooms(prev => prev.map(room => (Number(room.id) === Number(updated.id) ? updated : room)));
+      showNotification(`[PATCH ${API_ENDPOINTS.ROOM_DETAIL(roomId)}] Zapisano zmiany w konfiguracji pokoju.`);
+      return updated;
+    } catch (error) {
+      showNotification(`Nie udało się zapisać pokoju: ${error.message}`, 'info');
+      return null;
+    }
   };
 
-  // Usuwa pokój z katalogu na podstawie identyfikatora
-  const deleteRoom = (roomId) => {
-    setRooms(prev => prev.filter(r => r.id !== roomId));
-    showNotification(`[DELETE ${API_ENDPOINTS.ROOM_DETAIL(roomId)}] Usunięto pokój z katalogu.`, 'info');
+  const deleteRoom = async (roomId) => {
+    try {
+      await apiRequest(API_ENDPOINTS.ROOM_DETAIL(roomId), { method: 'DELETE' });
+      setRooms(prev => prev.filter(room => Number(room.id) !== Number(roomId)));
+      showNotification(`[DELETE ${API_ENDPOINTS.ROOM_DETAIL(roomId)}] Usunięto pokój z katalogu.`, 'info');
+      return true;
+    } catch (error) {
+      showNotification(`Nie udało się usunąć pokoju: ${error.message}`, 'info');
+      return false;
+    }
   };
 
-  // Dodaje nową kategorię standardu pokoju (np. VIP, Apartament)
-  const addCategory = (catData) => {
-    const newCat = {
-      id: Date.now(),
-      name: catData.name,
-      description: catData.description
-    };
-    setCategories(prev => [...prev, newCat]);
-    showNotification(`[POST ${API_ENDPOINTS.CATEGORIES_LIST}] Dodano kategorię standardu: ${newCat.name}`);
+  const addCategory = async (catData) => {
+    try {
+      const created = await apiRequest(API_ENDPOINTS.CATEGORIES_LIST, {
+        method: 'POST',
+        body: JSON.stringify(catData)
+      });
+      setCategories(prev => [...prev, created]);
+      showNotification(`[POST ${API_ENDPOINTS.CATEGORIES_LIST}] Dodano kategorię standardu: ${created.name}`);
+      return created;
+    } catch (error) {
+      showNotification(`Nie udało się dodać kategorii: ${error.message}`, 'info');
+      return null;
+    }
   };
 
   // --- ZARZĄDZANIE PERSONELEM (CRUD Managera) ---
-  // Tworzy nowe konto pracownika (Recepcjonista / Manager) z domyślnym statusem aktywnym
-  const addStaff = (member) => {
-    const newMember = {
-      ...member,
-      id: Date.now(),
-      czyAktywny: true
-    };
-    setStaff(prev => [...prev, newMember]);
-    showNotification(`[POST ${API_ENDPOINTS.STAFF_LIST}] Utworzono konto pracownika: ${member.imie} ${member.nazwisko}`);
+  const addStaff = async (member) => {
+    try {
+      const created = await apiRequest(API_ENDPOINTS.STAFF_LIST, {
+        method: 'POST',
+        body: JSON.stringify(member)
+      });
+      setStaff(prev => [...prev.filter(item => item.id !== created.id), created]);
+      const generated = created.hasloTymczasowe ? ` Hasło tymczasowe: ${created.hasloTymczasowe}` : '';
+      showNotification(`[POST ${API_ENDPOINTS.STAFF_LIST}] Utworzono konto pracownika: ${member.imie} ${member.nazwisko}.${generated}`);
+      return created;
+    } catch (error) {
+      showNotification(`Nie udało się utworzyć konta: ${error.message}`, 'info');
+      return null;
+    }
   };
 
-  // Przełącza blokadę konta pracownika (aktywne / zablokowane)
-  const toggleStaffStatus = (staffId) => {
-    setStaff(prev =>
-      prev.map(s => (s.id === staffId ? { ...s, czyAktywny: !s.czyAktywny } : s))
-    );
-    showNotification(`[PATCH ${API_ENDPOINTS.STAFF_DETAIL(staffId)}] Zmieniono status aktywności konta pracownika.`);
+  const toggleStaffStatus = async (staffId) => {
+    const member = staff.find(item => Number(item.id) === Number(staffId));
+    if (!member) return;
+    try {
+      const updated = await apiRequest(API_ENDPOINTS.STAFF_DETAIL(staffId), {
+        method: 'PATCH',
+        body: JSON.stringify({ czyAktywny: !member.czyAktywny })
+      });
+      setStaff(prev => prev.map(item => (Number(item.id) === Number(updated.id) ? updated : item)));
+      showNotification(`[PATCH ${API_ENDPOINTS.STAFF_DETAIL(staffId)}] Zmieniono status aktywności konta pracownika.`);
+    } catch (error) {
+      showNotification(`Nie udało się zmienić statusu konta: ${error.message}`, 'info');
+    }
   };
 
-  // Zmienia rolę uprawnień wybranego pracownika
-  const updateStaffRole = (staffId, newRole) => {
-    setStaff(prev =>
-      prev.map(s => (s.id === staffId ? { ...s, rola: newRole } : s))
-    );
-    showNotification(`[PATCH ${API_ENDPOINTS.STAFF_DETAIL(staffId)}] Zmieniono rolę pracownika na: ${newRole}`);
+  const updateStaffRole = async (staffId, newRole) => {
+    try {
+      const updated = await apiRequest(API_ENDPOINTS.STAFF_DETAIL(staffId), {
+        method: 'PATCH',
+        body: JSON.stringify({ rola: newRole })
+      });
+      setStaff(prev => prev.map(item => (Number(item.id) === Number(updated.id) ? updated : item)));
+      showNotification(`[PATCH ${API_ENDPOINTS.STAFF_DETAIL(staffId)}] Zmieniono rolę pracownika na: ${newRole}`);
+    } catch (error) {
+      showNotification(`Nie udało się zmienić roli: ${error.message}`, 'info');
+    }
+  };
+
+  // Pobiera wybrany dokument PDF z backendu (voucher, faktura, karta meldunkowa)
+  const downloadReservationPdf = async (reservation, kind = 'voucher') => {
+    if (!reservation) return;
+    try {
+      let endpoint = '';
+      let filename = '';
+      const token = reservation.platnosc?.tokenPlatnosci;
+      const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : '';
+      if (kind === 'voucher') {
+        endpoint = `${API_ENDPOINTS.RESERVATION_VOUCHER(reservation.numerPotwierdzenia)}${tokenQuery}`;
+        filename = `voucher-${reservation.numerPotwierdzenia.replace('#', '')}.pdf`;
+      } else if (kind === 'invoice') {
+        const txId = reservation.platnosc?.idTransakcji;
+        if (!txId) {
+          showNotification('Brak identyfikatora transakcji dla tej rezerwacji.', 'info');
+          return;
+        }
+        endpoint = `${API_ENDPOINTS.PAYMENT_INVOICE(txId)}${tokenQuery}`;
+        filename = `potwierdzenie-${txId}.pdf`;
+      } else if (kind === 'meldunek') {
+        endpoint = API_ENDPOINTS.RECEPTION_CHECK_IN_CARD(reservation.id);
+        filename = `karta-meldunkowa-${reservation.numerPotwierdzenia.replace('#', '')}.pdf`;
+      }
+      await downloadDocument(endpoint, filename);
+      showNotification(`Pobrano dokument PDF (${filename}).`);
+    } catch (error) {
+      showNotification(`Nie udało się pobrać dokumentu: ${error.message}`, 'info');
+    }
   };
 
   return (
@@ -680,6 +736,9 @@ export const BookingProvider = ({ children }) => {
         addStaff,
         toggleStaffStatus,
         updateStaffRole,
+        reportData,
+        loadReports,
+        downloadReservationPdf,
         activeVoucher,
         setActiveVoucher,
         activeInvoice,

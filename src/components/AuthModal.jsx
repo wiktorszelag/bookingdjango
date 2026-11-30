@@ -54,8 +54,8 @@ export const AuthModal = () => {
 
   if (!authModal) return null;
 
-  // Waliduje i wysyła formularz logowania użytkownika
-  const handleLoginSubmit = (e) => {
+  // Waliduje i wysyła formularz logowania użytkownika (POST /api/auth/token/)
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -65,17 +65,18 @@ export const AuthModal = () => {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      const result = loginUser(loginData.email, loginData.password);
-      setLoading(false);
+    try {
+      const result = await loginUser(loginData.email, loginData.password);
       if (!result.success) {
         setErrorMsg(result.error);
       }
-    }, 300);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Waliduje wszystkie pola rejestracji (e-mail, telefon, adres, hasło, RODO) i tworzy konto klienta
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -95,8 +96,8 @@ export const AuthModal = () => {
       setErrorMsg('Adres zamieszkania jest wymagany do karty meldunkowej.');
       return;
     }
-    if (regData.password.length < 6) {
-      setErrorMsg('Hasło musi składać się z co najmniej 6 znaków.');
+    if (regData.password.length < 8) {
+      setErrorMsg('Hasło musi składać się z co najmniej 8 znaków.');
       return;
     }
     if (regData.password !== regData.confirmPassword) {
@@ -109,13 +110,14 @@ export const AuthModal = () => {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      const res = registerUser(regData);
-      setLoading(false);
+    try {
+      const res = await registerUser(regData);
       if (!res.success) {
         setErrorMsg(res.error);
       }
-    }, 350);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Automatycznie uzupełnia formularz logowania danymi wybranego konta testowego

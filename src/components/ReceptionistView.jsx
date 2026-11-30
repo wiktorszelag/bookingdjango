@@ -18,6 +18,18 @@ import {
 } from 'lucide-react';
 import './ReceptionistView.scss';
 
+// Bieżąca data operacyjna w formacie RRRR-MM-DD (czas lokalny przeglądarki)
+const localTodayISO = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 10);
+};
+
+const addDaysISO = (isoDate, days) => {
+  const date = new Date(`${isoDate}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
 // Panel Recepcjonisty: obsługa dziennego ruchu gości (Check-in / Check-out), grafik pokoi, Walk-in i edycja rezerwacji
 export const ReceptionistView = () => {
   const {
@@ -32,7 +44,7 @@ export const ReceptionistView = () => {
     isRoomAvailable
   } = useBooking();
 
-  const [operationalDate, setOperationalDate] = useState('2026-11-17');
+  const [operationalDate, setOperationalDate] = useState(() => localTodayISO());
   const [activeSubTab, setActiveSubTab] = useState('daily'); // 'daily' | 'timeline'
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -48,8 +60,8 @@ export const ReceptionistView = () => {
     telefon: '',
     adres: '',
     daneFaktury: '',
-    dataZameldowania: '2026-11-17',
-    dataWymeldowania: '2026-11-19',
+    dataZameldowania: localTodayISO(),
+    dataWymeldowania: addDaysISO(localTodayISO(), 2),
     liczbaGosci: 2,
     metodaPlatnosci: 'Karta płatnicza',
     uwagi: 'Rezerwacja bezpośrednia w recepcji (Walk-in)'
@@ -88,7 +100,7 @@ export const ReceptionistView = () => {
   });
 
   // Tworzy bezpośrednią rezerwację Walk-in (z ulicy/telefonu), weryfikując dostępność pokoju i otwierając kartę meldunkową
-  const handleWalkInSubmit = (e) => {
+  const handleWalkInSubmit = async (e) => {
     e.preventDefault();
     setWalkInError('');
 
@@ -110,34 +122,43 @@ export const ReceptionistView = () => {
     const nights = Math.max(1, Math.ceil((dOut - dIn) / (1000 * 60 * 60 * 24)));
     const totalCost = nights * targetRoom.cenaZaDobe;
 
-    const newRes = createReservation(
-      {
-        roomId: targetRoom.id,
-        roomNazwa: targetRoom.nazwa,
-        kategoria: targetRoom.kategoria,
-        klient: {
-          imie: walkInForm.imie,
-          nazwisko: walkInForm.nazwisko,
-          email: walkInForm.email || 'walkin@guest.pl',
-          telefon: walkInForm.telefon,
-          adres: walkInForm.adres,
-          daneFaktury: walkInForm.daneFaktury
+    try {
+      const newRes = await createReservation(
+        {
+          roomId: targetRoom.id,
+          roomNazwa: targetRoom.nazwa,
+          kategoria: targetRoom.kategoria,
+          klient: {
+            imie: walkInForm.imie,
+            nazwisko: walkInForm.nazwisko,
+            email: walkInForm.email || 'walkin@guest.pl',
+            telefon: walkInForm.telefon,
+            adres: walkInForm.adres,
+            daneFaktury: walkInForm.daneFaktury
+          },
+          dataZameldowania: walkInForm.dataZameldowania,
+          dataWymeldowania: walkInForm.dataWymeldowania,
+          liczbaGosci: walkInForm.liczbaGosci,
+          kwotaCalkowita: totalCost,
+          metodaPlatnosci: walkInForm.metodaPlatnosci,
+          uwagi: walkInForm.uwagi
         },
-        dataZameldowania: walkInForm.dataZameldowania,
-        dataWymeldowania: walkInForm.dataWymeldowania,
-        liczbaGosci: walkInForm.liczbaGosci,
-        kwotaCalkowita: totalCost,
-        metodaPlatnosci: walkInForm.metodaPlatnosci,
-        uwagi: walkInForm.uwagi
-      },
-      {
-        initialStatus: 'ZAMELDOWANA',
-        paymentStatus: 'COMPLETED'
-      }
-    );
+        {
+          initialStatus: 'ZAMELDOWANA',
+          paymentStatus: 'COMPLETED'
+        }
+      );
 
-    setShowWalkInModal(false);
-    setActiveMeldunkowa(newRes);
+      if (!newRes) {
+        setWalkInError('Nie udało się utworzyć rezerwacji. Spróbuj ponownie.');
+        return;
+      }
+
+      setShowWalkInModal(false);
+      setActiveMeldunkowa(newRes);
+    } catch (error) {
+      setWalkInError(error.message);
+    }
   };
 
   // Otwiera modal edycji wybranej rezerwacji i wypełnia formularz jej aktualnymi danymi
@@ -160,7 +181,7 @@ export const ReceptionistView = () => {
   };
 
   // Zapisuje zmodyfikowane dane rezerwacji i gościa po walidacji dat
-  const handleEditSubmit = (e) => {
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     setEditError('');
 
@@ -171,7 +192,7 @@ export const ReceptionistView = () => {
       return;
     }
 
-    const result = updateReservationDetails(editingReservation.id, {
+    const result = await updateReservationDetails(editingReservation.id, {
       roomId: Number(editForm.roomId),
       dataZameldowania: editForm.dataZameldowania,
       dataWymeldowania: editForm.dataWymeldowania,

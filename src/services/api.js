@@ -8,9 +8,10 @@
  * - Krok 6: Widok potwierdzenia z voucherem (/booking-confirmation/:code) oraz panele Recepcji i Managera
  */
 
+// Adres API: domyślnie ścieżka względna "/api" (proxy Vite w trybie dev,
+// nginx w kontenerze Docker). Można nadpisać zmienną VITE_API_URL.
 export const API_CONFIG = {
-  BASE_URL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api',
-  USE_BACKEND_API: false // Przełącz na true po uruchomieniu kontenera Docker z Django REST Framework
+  BASE_URL: (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 };
 
 // Słownik wszystkich endpointów REST API systemu Booking Django
@@ -19,6 +20,7 @@ export const API_ENDPOINTS = {
   AUTH_LOGIN: '/api/auth/token/',
   AUTH_REFRESH: '/api/auth/token/refresh/',
   AUTH_REGISTER: '/api/auth/register/',
+  AUTH_ME: '/api/auth/me/',
 
   // Katalog pokoi i kategorii (Moduł publiczny & CRUD Managera)
   ROOMS_LIST: '/api/rooms/',
@@ -31,16 +33,22 @@ export const API_ENDPOINTS = {
   RESERVATIONS_ALL: '/api/reservations/',
   RESERVATION_DETAIL: (id) => `/api/reservations/${id}/`,
   RESERVATION_STATUS: (id) => `/api/reservations/${id}/status/`,
+  RESERVATION_CANCEL: (id) => `/api/reservations/${id}/cancel/`,
   RESERVATION_VOUCHER: (code) => `/api/reservations/${encodeURIComponent(code)}/voucher/`,
 
   // Bramka płatności online i Webhooki API
   PAYMENT_CREATE_SESSION: '/api/payments/create-session/',
+  PAYMENT_SIMULATE: '/api/payments/simulate/',
   PAYMENT_WEBHOOK: '/api/payments/webhook/',
-  PAYMENT_INVOICE: (txId) => `/api/payments/${txId}/invoice/`,
+  PAYMENTS_LIST: '/api/payments/',
+  PAYMENT_INVOICE: (txId) => `/api/payments/${encodeURIComponent(txId)}/invoice/`,
 
   // Panel Recepcji
   RECEPTION_DAILY_TRAFFIC: '/api/reception/daily-traffic/',
   RECEPTION_WALK_IN: '/api/reception/walk-in/',
+  RECEPTION_CHECK_IN: (id) => `/api/reception/reservations/${id}/check-in/`,
+  RECEPTION_CHECK_OUT: (id) => `/api/reception/reservations/${id}/check-out/`,
+  RECEPTION_ONSITE_PAYMENT: (id) => `/api/reception/reservations/${id}/onsite-payment/`,
   RECEPTION_CHECK_IN_CARD: (id) => `/api/reception/reservations/${id}/meldunek/`,
 
   // Panel Managera - Personel i 5 Raportów (RaportManager)
@@ -79,21 +87,102 @@ export const TokenService = {
   }
 };
 
-// Pomocniczy klient HTTP (Fetch wrapper z obsługą JWT, nagłówków i błędów API)
-export async function apiRequest(endpoint, options = {}) {
-  const url = `${API_CONFIG.BASE_URL}${endpoint}`;
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...TokenService.getAuthHeaders(),
-      ...(options.headers || {})
+// Odświeża token dostępowy na podstawie tokenu refresh (SimpleJWT)
+async function refreshAccessToken() {
+  const refresh = TokenService.getRefreshToken();
+  if (!refresh) return false;
+  try {
+    const response = await fetch(`${API_CONFIG.BASE_URL}${API_ENDPOINTS.AUTH_REFRESH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh })
+    });
+    if (!response.ok) {
+      TokenService.clearTokens();
+      return false;
     }
-  });
+    const data = await response.json();
+    if (data.access) {
+      TokenService.setTokens(data.access, refresh);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+// Wyciąga czytelny komunikat błędu z odpowiedzi DRF (detail lub błędy pól)
+function extractErrorMessage(errorData, status) {
+  if (errorData && typeof errorData.detail === 'string' && errorData.detail) {
+    return errorData.detail;
+  }
+  if (errorData && typeof errorData === 'object') {
+    const messages = [];
+    const walk = (value) => {
+      if (typeof value === 'string') messages.push(value);
+      else if (Array.isArray(value)) value.forEach(walk);
+      else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+    };
+    walk(errorData);
+    if (messages.length) return messages[0];
+  }
+  return `Błąd komunikacji z API (${status})`;
+}
+
+// Pomocniczy klient HTTP (Fetch wrapper z obsługą JWT, nagłówków i błędów API)
+export async function apiRequest(endpoint, options = {}, allowRetry = true) {
+  const url = `${API_CONFIG.BASE_URL}${endpoint}`;
+  const isFormData = options.body instanceof FormData;
+  const headers = {
+    ...TokenService.getAuthHeaders(),
+    ...(isFormData ? {} : {}),
+    ...(options.headers || {})
+  };
+  if (isFormData) {
+    delete headers['Content-Type'];
+  }
+
+  const response = await fetch(url, { ...options, headers });
+
+  if (response.status === 401 && allowRetry && TokenService.getRefreshToken()) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiRequest(endpoint, options, false);
+    }
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Błąd komunikacji z API (${response.status})`);
+    const error = new Error(extractErrorMessage(errorData, response.status));
+    error.status = response.status;
+    error.data = errorData;
+    throw error;
   }
 
+  if (response.status === 204) return null;
   return response.json();
+}
+
+// Pobiera dokument PDF (voucher/faktura/karta meldunkowa) i zapisuje go w przeglądarce
+export async function downloadDocument(endpoint, filename) {
+  const response = await fetch(`${API_CONFIG.BASE_URL}${endpoint}`, {
+    headers: {
+      ...(TokenService.getAccessToken()
+        ? { Authorization: `Bearer ${TokenService.getAccessToken()}` }
+        : {})
+    }
+  });
+  if (!response.ok) {
+    throw new Error(`Nie udało się pobrać dokumentu (${response.status}).`);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
 }

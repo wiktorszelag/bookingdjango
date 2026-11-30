@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-ssr
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+backend
+.pylibs
+.tmp
+.venv
+.wheels
+*.log
+_frontend_contract.md
+_doc_extract.txt
+README.md
