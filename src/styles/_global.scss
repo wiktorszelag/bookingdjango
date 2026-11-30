@@ -325,6 +325,8 @@ a {
     }
   }
 
+  .panel-header,
+  .my-reservations-section,
   .room-row-card,
   .res-table-wrap,
   .traffic-card,
@@ -346,10 +348,91 @@ a {
   .tab-btn,
   .report-btn,
   .operational-date-picker,
-  .stat-pill {
+  .stat-pill,
+  .auth-modal,
+  .checkout-modal,
+  .current-criteria-summary,
+  .endpoint-breadcrumb {
     background-color: var(--bg-surface) !important;
     border-color: var(--border-strong) !important;
-    color: var(--text-primary);
+    color: var(--text-primary) !important;
+  }
+
+  .panel-header h2,
+  .section-head h2,
+  .section-head h3,
+  .report-header h3,
+  .room-row-card .room-name,
+  .room-row-card .price-big,
+  .room-row-card .rating-word,
+  .kpi-card__number,
+  .auth-header h2,
+  .confirmation-screen-card h1,
+  .gateway-header h2,
+  .gateway-section h3,
+  .traffic-row .row-info strong,
+  .demo-role strong {
+    color: var(--text-primary) !important;
+  }
+
+  .panel-header p,
+  .section-head p,
+  .room-row-card .room-desc,
+  .room-row-card .room-sub,
+  .room-row-card .per-night,
+  .auth-header p,
+  .conf-subtitle,
+  .occupancy-info p,
+  .meta-sub,
+  .sub-tag,
+  .traffic-row .row-info .dates-ref,
+  .traffic-row .row-info .code-ref {
+    color: var(--text-muted) !important;
+  }
+
+  .traffic-card__header--in {
+    background-color: rgba(59, 130, 246, 0.16) !important;
+    border-bottom-color: var(--border-strong) !important;
+    color: #93c5fd !important;
+  }
+
+  .traffic-card__header--out {
+    background-color: rgba(244, 63, 94, 0.14) !important;
+    border-bottom-color: var(--border-strong) !important;
+    color: #fda4af !important;
+  }
+
+  .search-input-wrap,
+  .status-filter-select,
+  .status-select,
+  .operational-date-picker input,
+  .report-date-control input,
+  .auth-form .input-with-icon input,
+  .form-field input,
+  .form-field textarea,
+  .form-field select,
+  .walk-in-form input,
+  .walk-in-form select,
+  .walk-in-form textarea,
+  .gateway-channel-box input {
+    background-color: var(--bg-subtle) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-primary) !important;
+  }
+
+  .search-input-wrap input {
+    background: transparent !important;
+    border: none !important;
+    color: var(--text-primary) !important;
+  }
+
+  .code-badge,
+  .code-pill,
+  .demo-account-row code,
+  .endpoint-breadcrumb code {
+    background-color: rgba(59, 130, 246, 0.16) !important;
+    border-color: rgba(96, 165, 250, 0.35) !important;
+    color: #93c5fd !important;
   }
 
   .pill-btn.active,
@@ -387,7 +470,8 @@ a {
   .demo-accounts-card,
   .demo-account-row,
   .auth-tabs,
-  .occupancy-highlight {
+  .occupancy-highlight,
+  .chart-panel-box {
     background-color: var(--bg-subtle) !important;
     border-color: var(--border-strong) !important;
   }
