@@ -1,13 +1,14 @@
-# System Rezerwacji Noclegów i Obiektów z Płatnościami Online (Booking) — Frontend SPA
+# Hotel Tatrzański Widok — System Rezerwacji Pokoi i Płatności Online (Booking)
 
-Aplikacja frontendowa (React + Vite + SASS/SCSS) zrealizowana zgodnie z dokumentacją projektową **System Rezerwacji Noclegów i Obiektów z Płatnościami Online (Booking)**.
+Aplikacja frontendowa (React + Vite + SASS/SCSS) dla pojedynczego obiektu hotelowego **Hotel Tatrzański Widok** (`ul. Krupówki 42, 34-500 Zakopane`), w 100% zgodna z dokumentacją projektową oraz 8-tabelowym schematem bazy danych PostgreSQL (`roles`, `users`, `user_roles`, `clients`, `room_categories`, `rooms`, `reservations`, `payments`).
 
 ---
 
 ## 🛠 Technologie (Wymagania sprzętowo-programowe)
 - **React 18** (Architektura SPA, Context API, History Routing)
 - **Vite 5** (Bundler i środowisko deweloperskie)
-- **SASS / SCSS** (Modułowe arkusze stylów, zmienne projektowe, pełna responsywność RWD)
+- **SASS / SCSS** (Modułowe arkusze stylów, zmienne projektowe, Dark Mode, pełna responsywność RWD)
+- **Recharts & Lucide React** (Wykresy analityczne w Panelu Managera oraz ikony udogodnień)
 - **REST API & SimpleJWT Client** (`src/services/api.js` — warstwa komunikacji przygotowana pod backend Python / Django REST Framework oraz bazę PostgreSQL 16)
 
 ---
@@ -17,17 +18,17 @@ Aplikacja frontendowa (React + Vite + SASS/SCSS) zrealizowana zgodnie z dokument
 ### Trasy widoku w przeglądarce (Frontend Routes)
 | Ścieżka URL | Moduł / Widok | Opis |
 | :--- | :--- | :--- |
-| `/` | Moduł Publiczny (Katalog) | Wyszukiwarka wolnych pokoi wg miejscowości, daty zameldowania, wymeldowania, liczby gości i kategorii |
+| `/` | Moduł Publiczny (Katalog) | Wyszukiwarka wolnych pokoi hotelu wg 4 filtrów: zameldowanie (Check-in), wymeldowanie (Check-out), liczba gości oraz kategoria pokoju |
 | `/client/reservations` | Panel Klienta | Podgląd własnych rezerwacji, pobieranie Voucherów PDF i Faktur, anulowanie rezerwacji |
 | `/payment-gateway/:transactionId` | Symulator Bramki Płatniczej | Dedykowana strona autoryzacji płatności online (BLIK, Karta Visa/Mastercard, Szybki przelew PayU) i wysyłki Webhooka |
 | `/booking-confirmation/:code` | Ekran Potwierdzenia | Widok po powrocie z bramki płatności z kodem `#BK-2026-XXXX` i pobraniem Vouchera PDF |
 | `/reception` | Panel Recepcjonisty | Dzienny ruch gości (Check-in / Check-out), kolorystyczny grafik dostępności pokoi, rezerwacje Walk-in, Karty Meldunkowe |
-| `/manager` | Panel Managera | Zarządzanie pokojami i cennikami (CRUD), konta pracowników i role, rejestr transakcji oraz 5 raportów systemowych |
+| `/manager` | Panel Managera | Zarządzanie pokojami i cennikami (CRUD zgodny z tabelą `rooms`), konta pracowników i role, rejestr transakcji oraz 5 raportów systemowych |
 
 ### Endpointy REST API (`src/services/api.js`)
 - `POST /api/auth/token/` — Logowanie i pobranie tokenu JWT (`Authorization: Bearer <token>`)
 - `POST /api/auth/register/` — Rejestracja nowego konta klienta
-- `GET /api/rooms/` — Pobranie i filtrowanie dostępnych pokoi (eliminacja Overbookingu)
+- `GET /api/rooms/?check_in=...&check_out=...&guests=...&category=...` — Pobranie i filtrowanie dostępnych pokoi (eliminacja Overbookingu)
 - `POST /api/reservations/` — Utworzenie rezerwacji ze statusem `OCZEKUJE_NA_PLATNOSC` (`201 Created`) i wygenerowanie sesji płatniczej
 - `POST /api/payments/webhook/` — Endpoint odbierający podpisany kryptograficznie Webhook z bramki płatniczej (`COMPLETED` / `FAILED`)
 - `GET /api/reservations/:code/voucher/` — Wygenerowanie Elektronicznego Vouchera Rezerwacyjnego PDF

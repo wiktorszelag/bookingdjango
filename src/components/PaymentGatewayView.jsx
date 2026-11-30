@@ -130,8 +130,8 @@ export const PaymentGatewayView = () => {
               <code>{res.platnosc?.idTransakcji}</code>
             </div>
             <div className="conf-row">
-              <span>Obiekt i pokój:</span>
-              <strong>{res.roomNazwa} ({res.miejscowosc})</strong>
+              <span>Zarezerwowany pokój:</span>
+              <strong>{res.roomNazwa}</strong>
             </div>
             <div className="conf-row">
               <span>Termin pobytu (Check-in &rarr; Check-out):</span>
@@ -425,12 +425,8 @@ Content-Type: application/json
 
             <div className="sidebar-details-list">
               <div className="s-item">
-                <span>Obiekt / Pokój:</span>
+                <span>Pokój:</span>
                 <strong>{res.roomNazwa}</strong>
-              </div>
-              <div className="s-item">
-                <span>Miejscowość:</span>
-                <strong>{res.miejscowosc}</strong>
               </div>
               <div className="s-item">
                 <span>Standard:</span>

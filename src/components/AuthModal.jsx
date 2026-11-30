@@ -243,25 +243,25 @@ export const AuthModal = () => {
                 <button
                   type="button"
                   className="demo-account-row"
-                  onClick={() => fillAccount('recepcja@polskieresorty.pl', 'Recepcja123!')}
+                  onClick={() => fillAccount('recepcja@tatrzanskiwidok.pl', 'Recepcja123!')}
                 >
                   <div className="demo-role">
                     <span className="role-dot role-dot--staff"></span>
                     <strong>Recepcjonista</strong>
                   </div>
-                  <code>recepcja@polskieresorty.pl</code>
+                  <code>recepcja@tatrzanskiwidok.pl</code>
                 </button>
 
                 <button
                   type="button"
                   className="demo-account-row"
-                  onClick={() => fillAccount('manager@polskieresorty.pl', 'Manager123!')}
+                  onClick={() => fillAccount('manager@tatrzanskiwidok.pl', 'Manager123!')}
                 >
                   <div className="demo-role">
                     <span className="role-dot role-dot--manager"></span>
                     <strong>Manager / Admin</strong>
                   </div>
-                  <code>manager@polskieresorty.pl</code>
+                  <code>manager@tatrzanskiwidok.pl</code>
                 </button>
               </div>
             </div>

@@ -3,8 +3,6 @@ import { useBooking } from '../context/BookingContext';
 import {
   Calendar,
   Users,
-  MapPin,
-  Star,
   CheckCircle2,
   X,
   CreditCard,
@@ -42,7 +40,7 @@ const getAmenityIcon = (label) => {
   if (lower.includes('parking') || lower.includes('postojow')) return <Car size={16} />;
   if (lower.includes('łazienk') || lower.includes('wann') || lower.includes('jacuzzi')) return <Bath size={16} />;
   if (lower.includes('sauna') || lower.includes('kominek')) return <Flame size={16} />;
-  if (lower.includes('balkon') || lower.includes('taras') || lower.includes('parawan') || lower.includes('panorama')) return <Sun size={16} />;
+  if (lower.includes('balkon') || lower.includes('taras') || lower.includes('parawan') || lower.includes('panorama') || lower.includes('widok')) return <Sun size={16} />;
   if (lower.includes('minibar') || lower.includes('wina') || lower.includes('lodówka')) return <Wine size={16} />;
   if (lower.includes('sejf')) return <Lock size={16} />;
   if (lower.includes('kuchenn') || lower.includes('zmywark')) return <Utensils size={16} />;
@@ -56,7 +54,6 @@ export const GuestView = () => {
   const {
     rooms,
     categories,
-    cities,
     searchCriteria,
     setSearchCriteria,
     isRoomAvailable,
@@ -124,16 +121,9 @@ export const GuestView = () => {
   const diffTime = checkOutDate.getTime() - checkInDate.getTime();
   const calculatedNights = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 
-  // Filtrowanie pokoi ściśle wg kryteriów z PDF (Data zameldowania, wymeldowania, liczba gości, kategoria + miejscowość)
+  // Filtrowanie pokoi ściśle wg 4 kryteriów z dokumentacji (Zameldowanie, Wymeldowanie, Liczba gości, Kategoria)
   const filteredRooms = rooms.filter(room => {
     if (!room.czyAktywny) return false;
-
-    if (
-      searchCriteria.miejscowosc !== 'Wszystkie miejscowości' &&
-      room.miejscowosc !== searchCriteria.miejscowosc
-    ) {
-      return false;
-    }
 
     if (
       searchCriteria.categoryId !== 'all' &&
@@ -201,9 +191,8 @@ export const GuestView = () => {
 
     initiateReservationAndRedirectToGateway({
       roomId: roomToBook.id,
-      roomNazwa: `${roomToBook.nazwa} (Pokój ${roomToBook.numerPokoju})`,
+      roomNazwa: roomToBook.nazwa,
       kategoria: roomToBook.kategoria,
-      miejscowosc: roomToBook.miejscowosc,
       klient: {
         imie: formData.imie,
         nazwisko: formData.nazwisko,
@@ -232,33 +221,16 @@ export const GuestView = () => {
       <section className="search-hero">
         <div className="container">
           <h1 className="search-hero__title">
-            System Rezerwacji Noclegów i Obiektów Online
+            System Rezerwacji Pokoi Online
           </h1>
           <p className="search-hero__subtitle">
-            Wybierz miejscowość, termin pobytu oraz standard pokoju. Opłać rezerwację w bramce płatności online i pobierz elektroniczny voucher PDF.
+            Wybierz termin pobytu, liczbę gości oraz standard pokoju. Opłać rezerwację online i pobierz elektroniczny voucher PDF.
           </p>
 
-          {/* Wyszukiwarka wolnych pokoi (Miejscowość, Data zameldowania, Data wymeldowania, Liczba gości, Kategoria) */}
+          {/* Wyszukiwarka wolnych pokoi — dokładnie 4 filtry zgodne z dokumentacją */}
           <div className="booking-search-card">
-            <div className="search-grid search-grid--5cols">
-              {/* 1. Miejscowość */}
-              <div className="search-box">
-                <label className="search-box__label">
-                  <MapPin size={15} /> Miejscowość
-                </label>
-                <select
-                  value={searchCriteria.miejscowosc}
-                  onChange={e => setSearchCriteria(prev => ({ ...prev, miejscowosc: e.target.value }))}
-                  className="search-box__select"
-                >
-                  {cities.map(city => (
-                    <option key={city} value={city}>{city}</option>
-                  ))}
-                </select>
-                <span className="search-box__hint">Lokalizacja obiektu</span>
-              </div>
-
-              {/* 2. Data zameldowania */}
+            <div className="search-grid">
+              {/* 1. Data zameldowania */}
               <div className="search-box">
                 <label className="search-box__label">
                   <Calendar size={15} /> Zameldowanie (Check-in)
@@ -272,7 +244,7 @@ export const GuestView = () => {
                 <span className="search-box__hint">Data rozpoczęcia pobytu</span>
               </div>
 
-              {/* 3. Data wymeldowania */}
+              {/* 2. Data wymeldowania */}
               <div className="search-box">
                 <label className="search-box__label">
                   <Calendar size={15} /> Wymeldowanie (Check-out)
@@ -289,7 +261,7 @@ export const GuestView = () => {
                 </span>
               </div>
 
-              {/* 4. Liczba gości */}
+              {/* 3. Liczba gości */}
               <div className="search-box">
                 <label className="search-box__label">
                   <Users size={15} /> Liczba gości
@@ -308,7 +280,7 @@ export const GuestView = () => {
                 <span className="search-box__hint">Pojemność pokoju</span>
               </div>
 
-              {/* 5. Kategoria / Standard pokoju */}
+              {/* 4. Kategoria / Standard pokoju */}
               <div className="search-box">
                 <label className="search-box__label">
                   <Filter size={15} /> Kategoria pokoju
@@ -365,14 +337,13 @@ export const GuestView = () => {
               <div className="empty-search-alert">
                 <Info size={36} />
                 <h3>Brak wolnych pokoi dla wybranych kryteriów</h3>
-                <p>Proponujemy zmianę terminu pobytu, miejscowości lub kategorii pokoju.</p>
+                <p>Proponujemy zmianę terminu pobytu, liczby gości lub kategorii pokoju.</p>
                 <button
                   type="button"
                   className="btn btn--primary"
                   onClick={() =>
                     setSearchCriteria(prev => ({
                       ...prev,
-                      miejscowosc: 'Wszystkie miejscowości',
                       categoryId: 'all',
                       guests: 2
                     }))
@@ -395,35 +366,19 @@ export const GuestView = () => {
                       <div className="room-row-card__media">
                         <img src={room.zdjecie} alt={room.nazwa} loading="lazy" />
                         <span className="room-tag">{room.kategoria}</span>
-                        <span className="room-city-badge">
-                          <MapPin size={12} /> {room.miejscowosc}
-                        </span>
                       </div>
 
                       <div className="room-row-card__content">
                         <div className="content-top">
                           <div>
-                            <div className="location-pin">
-                              <MapPin size={14} />
-                              <span>{room.adresObiektu || room.miejscowosc}</span>
-                            </div>
                             <h3 className="room-name">{room.nazwa}</h3>
                             <div className="room-sub">
                               <span>Numer pokoju: <strong>{room.numerPokoju}</strong></span>
                               <span>&bull;</span>
+                              <span>Standard: <strong>{room.kategoria}</strong></span>
+                              <span>&bull;</span>
                               <span>Maksymalna liczba gości: <strong>do {room.pojemnosc} os.</strong></span>
                             </div>
-                          </div>
-
-                          <div className="rating-box">
-                            <div className="rating-text">
-                              <span className="rating-word">Ocena gości</span>
-                              <span className="reviews-count">{room.liczbaOpinii || 45} opinii</span>
-                            </div>
-                            <span className="score">
-                              <Star size={13} fill="#ffb700" color="#ffb700" />
-                              {(room.ocena || 4.8).toFixed(1)}
-                            </span>
                           </div>
                         </div>
 
@@ -520,7 +475,6 @@ export const GuestView = () => {
                   <tr>
                     <th>Kod potwierdzenia</th>
                     <th>Pokój &amp; Kategoria</th>
-                    <th>Miejscowość</th>
                     <th>Przedział czasowy</th>
                     <th>Dane gościa</th>
                     <th>Kwota całkowita</th>
@@ -531,7 +485,7 @@ export const GuestView = () => {
                 <tbody>
                   {displayedReservations.length === 0 ? (
                     <tr>
-                      <td colSpan="8" style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                      <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
                         Brak zarejestrowanych rezerwacji dla tego konta.
                       </td>
                     </tr>
@@ -545,7 +499,6 @@ export const GuestView = () => {
                           <strong>{res.roomNazwa}</strong>
                           <div className="sub-tag">Standard: {res.kategoria}</div>
                         </td>
-                        <td>{res.miejscowosc || 'Polska'}</td>
                         <td>
                           <div>{res.dataZameldowania} &rarr; {res.dataWymeldowania}</div>
                           <div className="sub-tag">Liczba gości: {res.liczbaGosci} os.</div>
@@ -661,9 +614,9 @@ export const GuestView = () => {
             <form onSubmit={handleCreateReservationAndRedirect} className="checkout-step-body">
               <div className="order-summary-box">
                 <div className="summary-left">
-                  <h4>{selectedRoom.nazwa} (Pokój {selectedRoom.numerPokoju})</h4>
+                  <h4>{selectedRoom.nazwa}</h4>
                   <span className="room-city">
-                    <MapPin size={14} /> {selectedRoom.miejscowosc} &bull; Termin: {searchCriteria.checkIn} &rarr; {searchCriteria.checkOut}
+                    Standard: {selectedRoom.kategoria} &bull; Termin: {searchCriteria.checkIn} &rarr; {searchCriteria.checkOut}
                   </span>
                 </div>
                 <div className="summary-pricing">

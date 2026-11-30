@@ -1,18 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import {
+  HOTEL_INFO,
   INITIAL_ROOMS,
   INITIAL_RESERVATIONS,
   INITIAL_STAFF,
   INITIAL_CATEGORIES,
-  INITIAL_REVIEWS,
-  CITIES,
   INITIAL_REGISTERED_USERS
 } from '../data/mockData';
 import { TokenService, API_ENDPOINTS } from '../services/api';
 
 const BookingContext = createContext();
 
-const STORAGE_VERSION = 'v4';
+const STORAGE_VERSION = 'v5';
 
 // Główny provider stanu aplikacji (rezerwacje, pokoje, użytkownicy, routing SPA, dokumenty PDF)
 export const BookingProvider = ({ children }) => {
@@ -24,6 +23,12 @@ export const BookingProvider = ({ children }) => {
       localStorage.removeItem('booking_reservations');
       localStorage.removeItem('booking_staff');
       localStorage.removeItem('booking_reg_users');
+      localStorage.removeItem('booking_v4_rooms');
+      localStorage.removeItem('booking_v4_reservations');
+      localStorage.removeItem('booking_v4_staff');
+      localStorage.removeItem('booking_v4_reg_users');
+      localStorage.removeItem('booking_v4_reviews');
+      localStorage.removeItem('booking_v4_user');
       localStorage.setItem('booking_schema_version', STORAGE_VERSION);
     }
   }, []);
@@ -61,7 +66,7 @@ export const BookingProvider = ({ children }) => {
       const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_rooms`);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].miejscowosc && parsed[0].ocena) {
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].numerPokoju) {
           return parsed;
         }
       }
@@ -89,18 +94,8 @@ export const BookingProvider = ({ children }) => {
     }
   });
 
-  const [reviews, setReviews] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`booking_${STORAGE_VERSION}_reviews`);
-      return saved ? JSON.parse(saved) : INITIAL_REVIEWS;
-    } catch {
-      return INITIAL_REVIEWS;
-    }
-  });
-
-  // Kryteria wyszukiwania
+  // Kryteria wyszukiwania (zgodne z dokumentacją: check_in, check_out, liczba gości, kategoria)
   const [searchCriteria, setSearchCriteria] = useState({
-    miejscowosc: 'Wszystkie miejscowości',
     checkIn: '2026-11-20',
     checkOut: '2026-11-23',
     guests: 2,
@@ -230,10 +225,6 @@ export const BookingProvider = ({ children }) => {
   useEffect(() => {
     localStorage.setItem(`booking_${STORAGE_VERSION}_staff`, JSON.stringify(staff));
   }, [staff]);
-
-  useEffect(() => {
-    localStorage.setItem(`booking_${STORAGE_VERSION}_reviews`, JSON.stringify(reviews));
-  }, [reviews]);
 
   // --- AUTORYZACJA JWT (POST /api/auth/token/ oraz POST /api/auth/register/) ---
   // Weryfikuje dane logowania klienta lub pracownika, generuje tokeny JWT i przekierowuje do odpowiedniego panelu
@@ -408,7 +399,6 @@ export const BookingProvider = ({ children }) => {
       roomId: Number(reservationData.roomId),
       roomNazwa: reservationData.roomNazwa,
       kategoria: reservationData.kategoria,
-      miejscowosc: reservationData.miejscowosc || 'Zakopane',
       klient: reservationData.klient,
       dataZameldowania: reservationData.dataZameldowania,
       dataWymeldowania: reservationData.dataWymeldowania,
@@ -559,9 +549,8 @@ export const BookingProvider = ({ children }) => {
         return {
           ...res,
           roomId: newRoomId,
-          roomNazwa: roomObj ? `${roomObj.nazwa} (Pokój ${roomObj.numerPokoju})` : res.roomNazwa,
+          roomNazwa: roomObj ? roomObj.nazwa : res.roomNazwa,
           kategoria: roomObj ? roomObj.kategoria : res.kategoria,
-          miejscowosc: roomObj ? roomObj.miejscowosc : res.miejscowosc,
           dataZameldowania: newCheckIn,
           dataWymeldowania: newCheckOut,
           liczbaGosci: Number(updatedFields.liczbaGosci ?? res.liczbaGosci),
@@ -589,17 +578,14 @@ export const BookingProvider = ({ children }) => {
   };
 
   // --- ZARZĄDZANIE POKOJAMI I KATEGORIAMI (CRUD Managera) ---
-  // Dodaje nowy pokój do katalogu obiektów
+  // Dodaje nowy pokój do katalogu hotelu (zgodnie z tabelą rooms w ERD)
   const addRoom = (roomData) => {
     const newId = Number(roomData.numerPokoju) || Date.now();
     const newRoom = {
       ...roomData,
       id: newId,
       cenaZaDobe: Number(roomData.cenaZaDobe),
-      pojemnosc: Number(roomData.pojemnosc),
-      ocena: 5.0,
-      liczbaOpinii: 1,
-      galeria: [roomData.zdjecie]
+      pojemnosc: Number(roomData.pojemnosc)
     };
     setRooms(prev => [...prev, newRoom]);
     showNotification(`[POST ${API_ENDPOINTS.ROOMS_LIST}] Dodano nowy pokój: ${newRoom.nazwa}`);
@@ -661,6 +647,7 @@ export const BookingProvider = ({ children }) => {
   return (
     <BookingContext.Provider
       value={{
+        hotelInfo: HOTEL_INFO,
         currentUser,
         currentView,
         setCurrentView,
@@ -679,8 +666,6 @@ export const BookingProvider = ({ children }) => {
         reservations,
         staff,
         categories,
-        reviews,
-        cities: CITIES,
         searchCriteria,
         setSearchCriteria,
         isRoomAvailable,

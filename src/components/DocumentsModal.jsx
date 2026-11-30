@@ -6,6 +6,7 @@ import './DocumentsModal.scss';
 // Okno modalne renderujące do druku/PDF 3 dokumenty: Voucher Rezerwacyjny, Fakturę VAT oraz Kartę Meldunkową
 export const DocumentsModal = () => {
   const {
+    hotelInfo,
     activeVoucher,
     setActiveVoucher,
     activeInvoice,
@@ -45,7 +46,7 @@ export const DocumentsModal = () => {
                 <div>
                   <h1 className="doc-title">Elektroniczny Voucher Rezerwacyjny</h1>
                   <span className="doc-subtitle">
-                    PolskieResorty.pl &bull; Potwierdzenie rezerwacji noclegu
+                    {hotelInfo.nazwa} &bull; {hotelInfo.adres} &bull; Potwierdzenie rezerwacji
                   </span>
                 </div>
                 <div className={`doc-stamp ${activeVoucher.status === 'ANULOWANA' ? 'doc-stamp--Void' : ''}`}>
@@ -87,12 +88,11 @@ export const DocumentsModal = () => {
               </div>
 
               <div className="doc-section">
-                <h3>Specyfikacja Zarezerwowanego Obiektu i Terminu</h3>
+                <h3>Specyfikacja Zarezerwowanego Pokoju i Terminu</h3>
                 <table className="doc-table">
                   <thead>
                     <tr>
-                      <th>Obiekt / Pokój</th>
-                      <th>Miejscowość</th>
+                      <th>Pokój / Standard</th>
                       <th>Zameldowanie (Check-in)</th>
                       <th>Wymeldowanie (Check-out)</th>
                       <th>Goście</th>
@@ -105,7 +105,6 @@ export const DocumentsModal = () => {
                         <strong>{activeVoucher.roomNazwa}</strong>
                         <div>Standard: {activeVoucher.kategoria}</div>
                       </td>
-                      <td>{activeVoucher.miejscowosc || 'Polska'}</td>
                       <td>{activeVoucher.dataZameldowania} (od 14:00)</td>
                       <td>{activeVoucher.dataWymeldowania} (do 11:00)</td>
                       <td>{activeVoucher.liczbaGosci} os.</td>
@@ -135,7 +134,7 @@ export const DocumentsModal = () => {
 
               <div className="doc-footer">
                 <p>Niniejszy voucher stanowi oficjalne potwierdzenie rezerwacji. Prosimy o okazanie dokumentu w recepcji podczas zameldowania.</p>
-                <p>System Rezerwacji Noclegów i Obiektów z Płatnościami Online &bull; Opracował: Bartłomiej Gruszczyński</p>
+                <p>{hotelInfo.nazwa} ({hotelInfo.adres}) &bull; {hotelInfo.podtytul}</p>
               </div>
             </div>
           </div>
@@ -176,9 +175,9 @@ export const DocumentsModal = () => {
 
               <div className="doc-meta-grid">
                 <div className="meta-box">
-                  <span className="lbl">Sprzedawca (Obiekt):</span>
-                  <strong>Polskie Resorty &amp; Apartamenty Sp. z o.o.</strong>
-                  <span>ul. Królewska 10, 00-065 Warszawa, NIP: 525-000-99-88</span>
+                  <span className="lbl">Sprzedawca (Hotel):</span>
+                  <strong>{hotelInfo.nazwa} Sp. z o.o.</strong>
+                  <span>{hotelInfo.adres}, NIP: {hotelInfo.nip}</span>
                 </div>
                 <div className="meta-box">
                   <span className="lbl">Nabywca / Płatnik:</span>
@@ -275,7 +274,9 @@ export const DocumentsModal = () => {
               <div className="doc-header">
                 <div>
                   <h1 className="doc-title">Karta Meldunkowa Gościa (Check-in)</h1>
-                  <span className="doc-subtitle">Dokument rejestracyjny recepcji obiektu noclegowego</span>
+                  <span className="doc-subtitle">
+                    {hotelInfo.nazwa} &bull; {hotelInfo.adres} &bull; Dokument rejestracyjny recepcji
+                  </span>
                 </div>
                 <div className="doc-badge-tag">
                   {activeMeldunkowa.numerPotwierdzenia}
@@ -307,9 +308,9 @@ export const DocumentsModal = () => {
 
                 <div className="meld-row">
                   <div className="field-look">
-                    <label>Przydzielony pokój i lokalizacja:</label>
+                    <label>Przydzielony pokój:</label>
                     <div className="val-line">
-                      <strong>{activeMeldunkowa.roomNazwa}</strong> ({activeMeldunkowa.miejscowosc})
+                      <strong>{activeMeldunkowa.roomNazwa}</strong> ({activeMeldunkowa.kategoria})
                     </div>
                   </div>
                   <div className="field-look">

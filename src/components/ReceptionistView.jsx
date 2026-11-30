@@ -83,7 +83,7 @@ export const ReceptionistView = () => {
   // Filtrowana lista wszystkich rezerwacji
   const filteredReservations = reservations.filter(r => {
     if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
-    const text = `${r.numerPotwierdzenia} ${r.klient.imie} ${r.klient.nazwisko} ${r.klient.telefon} ${r.roomNazwa} ${r.miejscowosc}`.toLowerCase();
+    const text = `${r.numerPotwierdzenia} ${r.klient.imie} ${r.klient.nazwisko} ${r.klient.telefon} ${r.roomNazwa} ${r.kategoria}`.toLowerCase();
     return text.includes(searchTerm.toLowerCase());
   });
 
@@ -113,9 +113,8 @@ export const ReceptionistView = () => {
     const newRes = createReservation(
       {
         roomId: targetRoom.id,
-        roomNazwa: `${targetRoom.nazwa} (Pokój ${targetRoom.numerPokoju})`,
+        roomNazwa: targetRoom.nazwa,
         kategoria: targetRoom.kategoria,
-        miejscowosc: targetRoom.miejscowosc,
         klient: {
           imie: walkInForm.imie,
           nazwisko: walkInForm.nazwisko,
@@ -288,7 +287,7 @@ export const ReceptionistView = () => {
                   <div key={r.id} className="traffic-row">
                     <div className="row-info">
                       <strong>{r.klient.imie} {r.klient.nazwisko}</strong>
-                      <span className="room-ref">{r.roomNazwa} ({r.miejscowosc})</span>
+                      <span className="room-ref">{r.roomNazwa}</span>
                       <span className="dates-ref">
                         Pobyt: {r.dataZameldowania} &rarr; {r.dataWymeldowania} ({r.liczbaGosci} os.) &bull; Płatność: {r.platnosc?.status}
                       </span>
@@ -340,7 +339,7 @@ export const ReceptionistView = () => {
                   <div key={r.id} className="traffic-row">
                     <div className="row-info">
                       <strong>{r.klient.imie} {r.klient.nazwisko}</strong>
-                      <span className="room-ref">{r.roomNazwa} ({r.miejscowosc})</span>
+                      <span className="room-ref">{r.roomNazwa}</span>
                       <span className="dates-ref">Pobyt od: {r.dataZameldowania} &bull; Kwota: {r.kwotaCalkowita} PLN</span>
                       <span className="code-ref">{r.numerPotwierdzenia}</span>
                     </div>
@@ -399,7 +398,7 @@ export const ReceptionistView = () => {
             <table className="timeline-table">
               <thead>
                 <tr>
-                  <th className="th-room" style={{ minWidth: '220px' }}>Pokój / Standard / Miasto</th>
+                  <th className="th-room" style={{ minWidth: '220px' }}>Pokój / Standard</th>
                   {next7Days.map(date => {
                     const dObj = new Date(date);
                     const weekday = dObj.toLocaleDateString('pl-PL', { weekday: 'short' });
@@ -427,7 +426,7 @@ export const ReceptionistView = () => {
                         <strong>{room.nazwa}</strong>
                       </div>
                       <span className="category-sub">
-                        {room.kategoria} &bull; {room.miejscowosc} {!room.czyAktywny && '(Remont)'}
+                        {room.kategoria} {!room.czyAktywny && '(Remont)'}
                       </span>
                     </td>
 
@@ -504,7 +503,7 @@ export const ReceptionistView = () => {
             <thead>
               <tr>
                 <th>Kod</th>
-                <th>Pokój &amp; Lokalizacja</th>
+                <th>Pokój &amp; Standard</th>
                 <th>Dane Gościa</th>
                 <th>Termin Pobytu</th>
                 <th>Płatność</th>
@@ -520,7 +519,7 @@ export const ReceptionistView = () => {
                   </td>
                   <td>
                     <strong>{r.roomNazwa}</strong>
-                    <div className="meta-sub">{r.miejscowosc} &bull; {r.kategoria}</div>
+                    <div className="meta-sub">Standard: {r.kategoria}</div>
                   </td>
                   <td>
                     <strong>{r.klient.imie} {r.klient.nazwisko}</strong>
@@ -636,7 +635,7 @@ export const ReceptionistView = () => {
                       .filter(r => r.czyAktywny)
                       .map(room => (
                         <option key={room.id} value={room.id}>
-                          Pokój {room.numerPokoju} — {room.nazwa} ({room.miejscowosc}, {room.cenaZaDobe} PLN/doba, max {room.pojemnosc} os.)
+                          {room.nazwa} ({room.cenaZaDobe} PLN/doba, max {room.pojemnosc} os.)
                         </option>
                       ))}
                   </select>
@@ -782,7 +781,7 @@ export const ReceptionistView = () => {
                   >
                     {rooms.map(room => (
                       <option key={room.id} value={room.id}>
-                        Pokój {room.numerPokoju} — {room.nazwa} ({room.cenaZaDobe} PLN/doba)
+                        {room.nazwa} ({room.cenaZaDobe} PLN/doba)
                       </option>
                     ))}
                   </select>

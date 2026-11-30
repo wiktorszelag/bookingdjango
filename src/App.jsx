@@ -12,7 +12,7 @@ import { CheckCircle2, Info } from 'lucide-react';
 
 // Główny komponent aplikacji SPA spinający routing widoków, nawigację, stopkę oraz modale
 export const App = () => {
-  const { currentView, toast } = useBooking();
+  const { currentView, toast, hotelInfo } = useBooking();
   const [isLoading, setIsLoading] = useState(true);
 
   return (
@@ -39,19 +39,19 @@ export const App = () => {
         {currentView === 'manager' && <ManagerView />}
       </main>
 
-      {/* Stopka systemowa */}
+      {/* Stopka systemowa z jednym wspólnym adresem hotelu */}
       <footer className="app-footer no-print">
         <div className="container footer-inner">
           <div className="footer-col-main">
-            <strong>PolskieResorty.pl &bull; System Rezerwacji Noclegów i Obiektów z Płatnościami Online</strong>
+            <strong>{hotelInfo.nazwa} &bull; {hotelInfo.adres}</strong>
             <p>
-              Architektura trójwarstwowa: React (Vite) + SASS/SCSS | Backend API: Python / Django REST Framework + SimpleJWT | Baza danych: PostgreSQL 16.
+              {hotelInfo.podtytul} | Tel: {hotelInfo.telefon} | E-mail: {hotelInfo.email}
             </p>
             <p className="footer-author">Opracował: Bartłomiej Gruszczyński</p>
           </div>
           <div className="footer-col-meta">
             <span className="footer-copyright">
-              &copy; {new Date().getFullYear()} PolskieResorty.pl &bull; Wszelkie prawa zastrzeżone.
+              &copy; {new Date().getFullYear()} {hotelInfo.nazwa} &bull; Wszelkie prawa zastrzeżone.
             </span>
           </div>
         </div>

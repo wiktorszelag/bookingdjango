@@ -17,6 +17,7 @@ import './Navbar.scss';
 // Górny pasek nawigacji obsługujący przełączanie widoków, kontrolę dostępu ról oraz profil zalogowanego użytkownika
 export const Navbar = () => {
   const {
+    hotelInfo,
     currentUser,
     currentView,
     setCurrentView,
@@ -35,17 +36,17 @@ export const Navbar = () => {
   return (
     <header className="navbar">
       <div className="container navbar__inner">
-        {/* Marka / Logo */}
+        {/* Marka / Logo jednego hotelu */}
         <div className="navbar__brand" onClick={() => setCurrentView('guest')}>
           <div className="navbar__logo">
             <Hotel size={22} strokeWidth={2.3} />
           </div>
           <div className="navbar__titles">
             <span className="navbar__name">
-              PolskieResorty<span className="accent">.pl</span>
+              {hotelInfo.nazwa}
             </span>
             <span className="navbar__tagline">
-              System Rezerwacji Noclegów &amp; Płatności Online
+              {hotelInfo.podtytul}
             </span>
           </div>
         </div>
@@ -58,7 +59,7 @@ export const Navbar = () => {
             onClick={() => setCurrentView('guest')}
           >
             <Compass size={16} />
-            <span>Oferty Noclegów</span>
+            <span>Oferty Pokoi</span>
           </button>
 
           <button

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Hotel, ShieldCheck } from 'lucide-react';
+import { HOTEL_INFO } from '../data/mockData';
 import './HotelIntro.scss';
 
 // Ekran ładowania (preloader) z animacją 5 gwiazdek i paskiem postępu przed uruchomieniem aplikacji
@@ -69,12 +70,12 @@ export const HotelIntro = ({ onComplete }) => {
 
         {/* Brand Title */}
         <div className="preloader-brand">
-          <span className="brand-eyebrow">System Rezerwacji Noclegów &bull; Polska</span>
+          <span className="brand-eyebrow">{HOTEL_INFO.adres}</span>
           <h1 className="brand-title">
-            PolskieResorty<span className="gold-dot">.pl</span>
+            {HOTEL_INFO.nazwa}
           </h1>
           <p className="brand-subtitle">
-            Hotele &bull; Apartamenty VIP &bull; Płatności Online 24/7
+            {HOTEL_INFO.podtytul}
           </p>
         </div>
 

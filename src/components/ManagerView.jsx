@@ -38,7 +38,6 @@ export const ManagerView = () => {
     reservations,
     staff,
     categories,
-    cities,
     addRoom,
     updateRoom,
     deleteRoom,
@@ -55,15 +54,12 @@ export const ManagerView = () => {
   const [activeReportIndex, setActiveReportIndex] = useState(1); // 1 do 5 (zgodnie z PDF)
   const [reportDate, setReportDate] = useState('2026-11-17');
 
-  // Modal Pokoju (Dodawanie / Edycja)
+  // Modal Pokoju (Dodawanie / Edycja) — pola zgodne z tabelą rooms w ERD
   const [showRoomModal, setShowRoomModal] = useState(false);
   const [editingRoom, setEditingRoom] = useState(null);
   const [roomFormData, setRoomFormData] = useState({
     numerPokoju: '',
     nazwa: '',
-    miejscowosc: 'Zakopane',
-    adresObiektu: '',
-    metraz: '28 m²',
     categoryId: 1,
     kategoria: 'Standard',
     pojemnosc: 2,
@@ -190,9 +186,6 @@ export const ManagerView = () => {
       setRoomFormData({
         numerPokoju: room.numerPokoju,
         nazwa: room.nazwa,
-        miejscowosc: room.miejscowosc || 'Zakopane',
-        adresObiektu: room.adresObiektu || '',
-        metraz: room.metraz || '28 m²',
         categoryId: room.categoryId || 1,
         kategoria: room.kategoria || 'Standard',
         pojemnosc: room.pojemnosc,
@@ -205,11 +198,8 @@ export const ManagerView = () => {
     } else {
       setEditingRoom(null);
       setRoomFormData({
-        numerPokoju: `${Math.floor(500 + Math.random() * 99)}`,
+        numerPokoju: `${Math.floor(403 + Math.random() * 90)}`,
         nazwa: '',
-        miejscowosc: 'Zakopane',
-        adresObiektu: 'ul. Krupówki 50, Zakopane',
-        metraz: '30 m²',
         categoryId: 1,
         kategoria: 'Standard',
         pojemnosc: 2,
@@ -634,7 +624,7 @@ export const ManagerView = () => {
                   <thead>
                     <tr>
                       <th>Miejsce</th>
-                      <th>Pokój &amp; Lokalizacja</th>
+                      <th>Pokój</th>
                       <th>Kategoria</th>
                       <th>Cena / doba</th>
                       <th>Liczba rezerwacji (COUNT)</th>
@@ -647,8 +637,7 @@ export const ManagerView = () => {
                       <tr key={r.id}>
                         <td><strong>#{index + 1}</strong></td>
                         <td>
-                          <strong>{r.nazwa}</strong> (Nr {r.numerPokoju})
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{r.miejscowosc}</div>
+                          <strong>{r.nazwa}</strong>
                         </td>
                         <td><span className="badge badge--checked-in">{r.kategoria}</span></td>
                         <td>{r.cenaZaDobe} PLN</td>
@@ -742,8 +731,7 @@ export const ManagerView = () => {
             <thead>
               <tr>
                 <th>Nr</th>
-                <th>Nazwa pokoju &amp; Adres</th>
-                <th>Miejscowość</th>
+                <th>Nazwa pokoju &amp; Opis</th>
                 <th>Kategoria</th>
                 <th>Pojemność</th>
                 <th>Cena / Doba</th>
@@ -757,9 +745,8 @@ export const ManagerView = () => {
                   <td><strong>#{room.numerPokoju}</strong></td>
                   <td>
                     <strong>{room.nazwa}</strong>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{room.adresObiektu || room.opis}</div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{room.opis}</div>
                   </td>
-                  <td><strong>{room.miejscowosc}</strong></td>
                   <td><span className="badge badge--checked-in">{room.kategoria}</span></td>
                   <td>do {room.pojemnosc} os.</td>
                   <td><strong>{room.cenaZaDobe} PLN</strong></td>
@@ -951,7 +938,7 @@ export const ManagerView = () => {
         </div>
       )}
 
-      {/* MODAL DODAWANIA / EDYCJI POKOJU */}
+      {/* MODAL DODAWANIA / EDYCJI POKOJU (pola zgodne z tabelą rooms w ERD) */}
       {showRoomModal && (
         <div className="modal-overlay" onClick={() => setShowRoomModal(false)}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
@@ -971,27 +958,6 @@ export const ManagerView = () => {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Miejscowość *</label>
-                  <select
-                    value={roomFormData.miejscowosc}
-                    onChange={e => setRoomFormData(prev => ({ ...prev, miejscowosc: e.target.value }))}
-                  >
-                    {cities.filter(c => c !== 'Wszystkie miejscowości').map(city => (
-                      <option key={city} value={city}>{city}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group form-group--full">
-                  <label>Nazwa pokoju / apartamentu *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="np. Tatrzański Apartament Widokowy"
-                    value={roomFormData.nazwa}
-                    onChange={e => setRoomFormData(prev => ({ ...prev, nazwa: e.target.value }))}
-                  />
-                </div>
-                <div className="form-group">
                   <label>Standard / Kategoria</label>
                   <select
                     value={roomFormData.categoryId}
@@ -1001,6 +967,16 @@ export const ManagerView = () => {
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
+                </div>
+                <div className="form-group form-group--full">
+                  <label>Nazwa pokoju / apartamentu *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="np. Pokój 403 — Deluxe z Tarasem"
+                    value={roomFormData.nazwa}
+                    onChange={e => setRoomFormData(prev => ({ ...prev, nazwa: e.target.value }))}
+                  />
                 </div>
                 <div className="form-group">
                   <label>Maks. liczba gości</label>
@@ -1022,7 +998,7 @@ export const ManagerView = () => {
                     onChange={e => setRoomFormData(prev => ({ ...prev, cenaZaDobe: e.target.value }))}
                   />
                 </div>
-                <div className="form-group">
+                <div className="form-group form-group--full">
                   <label>Status techniczny</label>
                   <select
                     value={roomFormData.czyAktywny ? 'true' : 'false'}
@@ -1031,14 +1007,6 @@ export const ManagerView = () => {
                     <option value="true">Aktywny w ofercie</option>
                     <option value="false">Wyłączony (Remont / Serwis)</option>
                   </select>
-                </div>
-                <div className="form-group form-group--full">
-                  <label>Dokładny adres obiektu</label>
-                  <input
-                    type="text"
-                    value={roomFormData.adresObiektu}
-                    onChange={e => setRoomFormData(prev => ({ ...prev, adresObiektu: e.target.value }))}
-                  />
                 </div>
                 <div className="form-group form-group--full">
                   <label>Udogodnienia (oddzielone przecinkami)</label>
