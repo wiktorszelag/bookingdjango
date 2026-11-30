@@ -231,11 +231,6 @@ export const GuestView = () => {
       {/* Sekcja Hero z Wyszukiwarką */}
       <section className="search-hero">
         <div className="container">
-          <div className="search-hero__badge">
-            <Sparkles size={14} />
-            <span>Dostępność oferty 24/7 &bull; Eliminacja podwójnych rezerwacji (Overbooking)</span>
-          </div>
-
           <h1 className="search-hero__title">
             System Rezerwacji Noclegów i Obiektów Online
           </h1>
@@ -567,17 +562,16 @@ export const GuestView = () => {
                         </td>
                         <td>
                           <span
-                            className={`badge ${
-                              res.status === 'POTWIERDZONA_OPLACONA'
+                            className={`badge ${res.status === 'POTWIERDZONA_OPLACONA'
                                 ? 'badge--free'
                                 : res.status === 'ZAMELDOWANA'
-                                ? 'badge--checked-in'
-                                : res.status === 'OCZEKUJE_NA_PLATNOSC'
-                                ? 'badge--pending'
-                                : res.status === 'ANULOWANA' || res.status === 'ODRZUCONA'
-                                ? 'badge--canceled'
-                                : 'badge--completed'
-                            }`}
+                                  ? 'badge--checked-in'
+                                  : res.status === 'OCZEKUJE_NA_PLATNOSC'
+                                    ? 'badge--pending'
+                                    : res.status === 'ANULOWANA' || res.status === 'ODRZUCONA'
+                                      ? 'badge--canceled'
+                                      : 'badge--completed'
+                              }`}
                           >
                             {res.status}
                           </span>

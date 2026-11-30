@@ -50,9 +50,9 @@ export const App = () => {
             <p className="footer-author">Opracował: Bartłomiej Gruszczyński</p>
           </div>
           <div className="footer-col-meta">
-            <span className="meta-badge">Kontrola Overbookingu 24/7</span>
-            <span className="meta-badge">Bramka Płatności BLIK / PayU / Stripe</span>
-            <span className="meta-badge">Autoryzacja JWT &amp; RODO / PCI-DSS</span>
+            <span className="footer-copyright">
+              &copy; {new Date().getFullYear()} PolskieResorty.pl &bull; Wszelkie prawa zastrzeżone.
+            </span>
           </div>
         </div>
       </footer>
