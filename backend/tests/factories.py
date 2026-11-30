@@ -130,7 +130,6 @@ def make_reservation(
             status=payment_status,
             paid_at=paid_at,
             refunded_at=(timezone.now() if payment_status == Payment.Status.REFUNDED else None),
-            provider="test",
             session_token=f"token-{number}",
         )
     return reservation

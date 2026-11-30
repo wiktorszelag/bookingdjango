@@ -66,7 +66,8 @@ npm run build
 Backend REST API znajduje się w katalogu `backend/`. Pełna dokumentacja techniczna
 (architektura, tabele, widoki SQL, endpointy, konfiguracja poczty, symulator płatności,
 testy, założenia i rozbieżności dokumentacji) znajduje się w
-[`backend/README.md`](backend/README.md).
+[`backend/README.md`](backend/README.md). Krótkie omówienie mechanizmów do obrony projektu
+znajduje się w [`BACKEND_OVERVIEW.md`](BACKEND_OVERVIEW.md).
 
 ### Szybki start (Docker Compose)
 

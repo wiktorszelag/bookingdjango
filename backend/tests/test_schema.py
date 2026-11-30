@@ -9,9 +9,9 @@ from django.utils import timezone
 
 from apps.payments.models import Payment
 from apps.reservations.models import Reservation
-from apps.reception.services import fetch_daily_traffic_view
+from apps.reservations.reception import fetch_daily_traffic_view
 
-from .factories import make_client, make_reservation, make_room
+from .factories import make_reservation
 
 BUSINESS_TABLES = [
     "roles",
@@ -39,6 +39,23 @@ class DatabaseStructureTests(TestCase):
             views = {row[0] for row in cursor.fetchall()}
         self.assertIn("v_dzisiejszy_ruch_gosci", views)
         self.assertIn("v_miesieczne_przychody_i_oblozenie", views)
+
+    def test_erd_column_names(self):
+        expected = {
+            "users": {"username", "password_hash", "email", "first_name", "last_name", "is_active"},
+            "clients": {"invoice_data"},
+            "rooms": {"room_number", "capacity", "price_per_night"},
+            "reservations": {"confirmation_number", "check_in_date", "check_out_date", "guest_count"},
+            "payments": {"payment_method", "transaction_id", "amount", "status", "paid_at"},
+        }
+        with connection.cursor() as cursor:
+            for table, columns in expected.items():
+                cursor.execute(
+                    "SELECT column_name FROM information_schema.columns WHERE table_name = %s",
+                    [table],
+                )
+                found = {row[0] for row in cursor.fetchall()}
+                self.assertTrue(columns.issubset(found), f"{table}: brak {columns - found}")
 
     def test_view_columns(self):
         with connection.cursor() as cursor:

@@ -44,7 +44,11 @@ class Payment(models.Model):
     )
     currency = models.CharField("waluta", max_length=3, default="PLN")
     method = models.CharField(
-        "metoda płatności", max_length=32, choices=Method.choices, default=Method.BLIK
+        "metoda płatności",
+        max_length=32,
+        choices=Method.choices,
+        default=Method.BLIK,
+        db_column="payment_method",
     )
     status = models.CharField(
         "status transakcji",
@@ -54,15 +58,8 @@ class Payment(models.Model):
     )
     paid_at = models.DateTimeField("data księgowania", null=True, blank=True)
     refunded_at = models.DateTimeField("data zwrotu", null=True, blank=True)
-    provider = models.CharField("operator płatności", max_length=32, default="symulator")
     session_token = models.CharField(
         "token sesji płatniczej", max_length=64, blank=True, default=""
-    )
-    last_event_id = models.CharField(
-        "identyfikator ostatniego zdarzenia webhooka",
-        max_length=64,
-        blank=True,
-        default="",
     )
     created_at = models.DateTimeField("data utworzenia", auto_now_add=True)
     updated_at = models.DateTimeField("data aktualizacji", auto_now=True)
@@ -85,10 +82,6 @@ class Payment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.transaction_id} ({self.status})"
-
-    @property
-    def is_final(self) -> bool:
-        return self.status in {self.Status.COMPLETED, self.Status.REFUNDED}
 
     @staticmethod
     def generate_session_token() -> str:

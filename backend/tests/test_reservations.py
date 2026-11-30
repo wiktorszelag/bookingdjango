@@ -313,8 +313,9 @@ class ReservationStatusTests(BaseAPITestCase):
         response = self.client.post(f"/api/reception/reservations/{self.reservation.id}/check-in/")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["status"], "ZAMELDOWANA")
-        self.assertIsNotNone(
-            Reservation.objects.get(pk=self.reservation.id).checked_in_at
+        self.assertEqual(
+            Reservation.objects.get(pk=self.reservation.id).status,
+            Reservation.Status.ZAMELDOWANA,
         )
         response = self.client.post(f"/api/reception/reservations/{self.reservation.id}/check-out/")
         self.assertEqual(response.status_code, 200, response.content)

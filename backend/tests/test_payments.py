@@ -13,7 +13,7 @@ from apps.payments.models import Payment
 from apps.reservations.models import Reservation
 
 from .base import BaseAPITestCase
-from .factories import make_reservation, make_room
+from .factories import make_reservation
 
 
 def signed_webhook(payload: dict):
@@ -206,13 +206,15 @@ class WebhookTests(BaseAPITestCase):
         self.payment.refresh_from_db()
         self.assertEqual(self.payment.status, Payment.Status.FAILED)
 
-    def test_late_payment_revalidates_availability_when_room_free(self):
+    def test_late_payment_does_not_reactivate_cancelled_reservation(self):
         self.reservation.status = Reservation.Status.ANULOWANA
         self.reservation.save(update_fields=["status"])
         response = self.post_webhook(webhook_payload(self.payment))
         self.assertEqual(response.status_code, 200, response.content)
         self.reservation.refresh_from_db()
-        self.assertEqual(self.reservation.status, Reservation.Status.POTWIERDZONA_OPLACONA)
+        self.payment.refresh_from_db()
+        self.assertEqual(self.reservation.status, Reservation.Status.ANULOWANA)
+        self.assertEqual(self.payment.status, Payment.Status.REFUNDED)
 
     def test_late_payment_is_refunded_when_room_taken(self):
         self.reservation.status = Reservation.Status.ANULOWANA

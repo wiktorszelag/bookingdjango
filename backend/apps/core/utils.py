@@ -1,6 +1,9 @@
-"""Wspólne narzędzia backendu: uprawnienia, wyjątki, walidacja kwot."""
+"""Wspólne narzędzia: formatowanie kwot i parsowanie parametrów zapytań."""
 
+from datetime import date
 from decimal import Decimal, InvalidOperation
+
+from rest_framework.exceptions import ValidationError
 
 
 def money(value) -> int | float | None:
@@ -22,9 +25,15 @@ def money(value) -> int | float | None:
     return float(decimal_value)
 
 
-def parse_decimal(value) -> Decimal:
-    """Bezpiecznie konwertuje wartość wejściową na Decimal."""
+def parse_date(value: str, field_name: str) -> date:
+    """Parsuje datę RRRR-MM-DD z parametru zapytania."""
     try:
-        return Decimal(str(value)).quantize(Decimal("0.01"))
-    except (InvalidOperation, TypeError, ValueError):
-        raise ValueError("Nieprawidłowa wartość liczbowa.")
+        return date.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        raise ValidationError({field_name: ["Nieprawidłowy format daty (RRRR-MM-DD)."]})
+
+
+def parse_bool(value, default: bool = False) -> bool:
+    if value is None:
+        return default
+    return str(value).strip().lower() in {"1", "true", "yes", "tak", "on"}

@@ -8,7 +8,7 @@ from apps.payments.models import Payment
 from apps.reservations.models import Reservation
 
 from .base import BaseAPITestCase
-from .factories import make_client, make_reservation, make_room
+from .factories import make_reservation, make_room
 
 
 class DailyTrafficTests(BaseAPITestCase):
@@ -116,10 +116,8 @@ class WalkInTests(BaseAPITestCase):
         self.assertEqual(data["status"], "ZAMELDOWANA")
         self.assertEqual(data["platnosc"]["status"], "COMPLETED")
         self.assertIsNotNone(data["platnosc"]["dataKsiegowania"])
-        self.assertEqual(data["zrodlo"], "RECEPCJA")
         reservation = Reservation.objects.get(pk=data["id"])
-        self.assertEqual(reservation.source, "RECEPCJA")
-        self.assertIsNotNone(reservation.checked_in_at)
+        self.assertEqual(reservation.status, Reservation.Status.ZAMELDOWANA)
         self.assertEqual(
             reservation.payments.first().status, Payment.Status.COMPLETED
         )

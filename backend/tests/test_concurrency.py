@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 from apps.reservations.models import Reservation
 
 from .base import TEST_SETTINGS
-from .factories import make_client, make_room
+from .factories import make_room
 
 
 @TEST_SETTINGS
@@ -126,6 +126,4 @@ class ConcurrentReservationTests(TransactionTestCase):
             thread.join(timeout=30)
 
         self.assertEqual(sorted(statuses), [201, 409], statuses)
-        self.assertEqual(
-            Reservation.objects.filter(room=self.room, source="RECEPCJA").count(), 1
-        )
+        self.assertEqual(Reservation.objects.filter(room=self.room).count(), 1)

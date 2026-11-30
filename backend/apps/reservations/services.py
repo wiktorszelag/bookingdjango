@@ -1,4 +1,4 @@
-"""Logika biznesowa rezerwacji: dostępność, ceny, stany i ochrona przed overbookingiem."""
+"""Logika rezerwacji: dostępność, ceny, statusy i ochrona przed overbookingiem."""
 
 import secrets
 from datetime import date, datetime, timedelta
@@ -16,7 +16,7 @@ from .models import Reservation
 
 
 class ReservationConflict(APIException):
-    """Konflikt terminów (HTTP 409) - pokój zajęty w wybranym przedziale."""
+    """Konflikt terminów (HTTP 409)."""
 
     status_code = 409
     default_detail = "Pokój jest już zarezerwowany w wybranym terminie."
@@ -31,16 +31,11 @@ class InvalidStatusTransition(APIException):
     default_code = "invalid_status_transition"
 
 
-def payment_deadline() -> timedelta:
-    """Domyślny termin opłacenia rezerwacji (założenie implementacyjne)."""
-    return timedelta(minutes=settings.PAYMENT_EXPIRY_MINUTES)
-
-
 def active_blocking_filter(now: datetime | None = None) -> Q:
-    """Warunek SQL dla rezerwacji faktycznie blokujących pokój.
+    """Rezerwacje faktycznie blokujące pokój.
 
-    Rezerwacje anulowane, odrzucone i zrealizowane nie blokują terminów.
-    Rezerwacje oczekujące na płatność po terminie również przestają blokować.
+    Anulowane, odrzucone i zrealizowane nie blokują terminów. Rezerwacja
+    oczekująca na płatność po terminie również przestaje blokować pokój.
     """
     now = now or timezone.now()
     return Q(status__in=Reservation.BLOCKING_STATUSES) & ~Q(
@@ -48,21 +43,10 @@ def active_blocking_filter(now: datetime | None = None) -> Q:
     )
 
 
-def find_conflict(
-    room: Room,
-    check_in: date,
-    check_out: date,
-    exclude_reservation_id: int | None = None,
-):
-    """Zwraca pierwszą kolidującą rezerwację pokoju albo ``None``.
-
-    Przedziały są półotwarte [check_in, check_out) - gość może zameldować się
-    w dniu wymeldowania poprzedniego gościa.
-    """
+def find_conflict(room, check_in: date, check_out: date, exclude_reservation_id=None):
+    """Pierwsza kolidująca rezerwacja pokoju (przedziały półotwarte)."""
     queryset = Reservation.objects.filter(
-        room=room,
-        check_in__lt=check_out,
-        check_out__gt=check_in,
+        room=room, check_in__lt=check_out, check_out__gt=check_in
     ).filter(active_blocking_filter())
     if exclude_reservation_id:
         queryset = queryset.exclude(pk=exclude_reservation_id)
@@ -70,18 +54,13 @@ def find_conflict(
 
 
 def rooms_availability_map(rooms, check_in: date, check_out: date) -> dict[int, bool]:
-    """Zwraca mapę {id_pokoju: czy_wolny} dla listy pokoi i zakresu dat.
-
-    Wykonywane jest jedno zapytanie SQL zamiast zapytania na każdy pokój.
-    """
+    """Mapa {id_pokoju: czy_wolny} - jedno zapytanie SQL dla całego katalogu."""
     room_ids = [room.id for room in rooms]
     if not room_ids:
         return {}
     conflicts = set(
         Reservation.objects.filter(
-            room_id__in=room_ids,
-            check_in__lt=check_out,
-            check_out__gt=check_in,
+            room_id__in=room_ids, check_in__lt=check_out, check_out__gt=check_in
         )
         .filter(active_blocking_filter())
         .values_list("room_id", flat=True)
@@ -89,21 +68,9 @@ def rooms_availability_map(rooms, check_in: date, check_out: date) -> dict[int, 
     return {room_id: room_id not in conflicts for room_id in room_ids}
 
 
-def is_room_available(
-    room: Room,
-    check_in: date,
-    check_out: date,
-    exclude_reservation_id: int | None = None,
-) -> bool:
-    """Czy pokój jest wolny w podanym przedziale (bez blokady wiersza)."""
-    if not check_in or not check_out or check_out <= check_in:
-        return False
-    return find_conflict(room, check_in, check_out, exclude_reservation_id) is None
-
-
-def validate_stay(check_in: date, check_out: date, guests: int, room: Room) -> None:
-    """Waliduje daty pobytu i liczbę gości względem pojemności pokoju."""
-    errors: dict[str, list[str]] = {}
+def validate_stay(check_in: date, check_out: date, guests: int, room) -> None:
+    """Waliduje daty i liczbę gości względem pojemności pokoju."""
+    errors = {}
     if not isinstance(check_in, date) or not isinstance(check_out, date):
         errors["check_in"] = ["Podaj poprawną datę zameldowania i wymeldowania."]
     elif check_out <= check_in:
@@ -118,8 +85,8 @@ def validate_stay(check_in: date, check_out: date, guests: int, room: Room) -> N
         raise ValidationError(errors)
 
 
-def calculate_total(room: Room, check_in: date, check_out: date) -> Decimal:
-    """Cena = liczba dób * cena za dobę (kwota wyliczana wyłącznie na serwerze)."""
+def calculate_total(room, check_in: date, check_out: date) -> Decimal:
+    """Cena = liczba dób × cena za dobę (wyłącznie po stronie serwera)."""
     nights = (check_out - check_in).days
     if nights <= 0:
         raise ValidationError(
@@ -129,69 +96,51 @@ def calculate_total(room: Room, check_in: date, check_out: date) -> Decimal:
 
 
 def generate_code() -> str:
-    """Generuje unikalny kod rezerwacji w formacie BK-RRRR-XXXXXX."""
+    """Unikalny kod rezerwacji w formacie BK-RRRR-XXXX (4 cyfry)."""
     year = timezone.localdate().year
-    for _ in range(20):
-        code = f"BK-{year}-{secrets.randbelow(900000) + 100000}"
+    for _ in range(50):
+        code = f"BK-{year}-{secrets.randbelow(9000) + 1000}"
         if not Reservation.objects.filter(code=code).exists():
             return code
-    # Awaryjnie kod o większej entropii, jeśli pula 6 cyfr jest wyczerpana.
-    return f"BK-{year}-{secrets.token_hex(4).upper()}"
+    raise APIException("Brak wolnych numerów potwierdzenia. Spróbuj ponownie.")
 
 
-def lock_rooms(*room_ids: int) -> dict[int, Room]:
-    """Blokuje wiersze pokoi w deterministycznej kolejności (ochrona deadlocków)."""
-    locked: dict[int, Room] = {}
-    for room_id in sorted({int(rid) for rid in room_ids}):
-        locked[room_id] = Room.objects.select_for_update().get(pk=room_id)
-    return locked
-
-
-def _create_payment(reservation: Reservation, method: str) -> "object":
+def _create_payment(reservation: Reservation, method: str, status: str) -> None:
     from apps.payments.models import Payment
-    from apps.payments.services import generate_transaction_id
+    from apps.payments.payments_service import generate_transaction_id
 
-    return Payment.objects.create(
-        transaction_id=generate_transaction_id(),
+    Payment.objects.create(
+        transaction_id=generate_transaction_id(
+            "PAY-REC" if status == Payment.Status.COMPLETED else "PAY-SES"
+        ),
         reservation=reservation,
         amount=reservation.total_price,
         currency=settings.PAYMENT_CURRENCY,
         method=method,
-        status=Payment.Status.PENDING,
+        status=status,
+        paid_at=timezone.now() if status == Payment.Status.COMPLETED else None,
         session_token=Payment.generate_session_token(),
-        provider="symulator",
     )
 
 
 @transaction.atomic
 def create_reservation(
     *,
-    room: Room,
+    room,
     client,
     check_in: date,
     check_out: date,
     guests: int,
     notes: str = "",
     method: str = "BLIK",
-    source: str = "ONLINE",
     status: str | None = None,
     actor=None,
 ):
-    """Tworzy rezerwację w sposób bezpieczny dla współbieżności.
-
-    Wiersz pokoju jest blokowany przez ``SELECT ... FOR UPDATE`` przed
-    sprawdzeniem dostępności i zapisem, dzięki czemu dwa równoległe żądania
-    nie mogą zarezerwować tego samego pokoju na przecinające się terminy.
-    """
-    from apps.payments.models import Payment
-    from apps.payments.services import generate_transaction_id
-
-    locked = lock_rooms(room.pk)[room.pk]
+    """Tworzy rezerwację z blokadą wiersza pokoju (ochrona przed overbookingiem)."""
+    locked = Room.objects.select_for_update().get(pk=room.pk)
 
     if not locked.is_active:
-        raise ValidationError(
-            {"room": ["Pokój jest wyłączony z oferty i nie może być zarezerwowany."]}
-        )
+        raise ValidationError({"room": ["Pokój jest wyłączony z oferty."]})
     validate_stay(check_in, check_out, guests, locked)
     conflict = find_conflict(locked, check_in, check_out)
     if conflict is not None:
@@ -201,57 +150,43 @@ def create_reservation(
         )
 
     status = status or Reservation.Status.OCZEKUJE_NA_PLATNOSC
-    total_price = calculate_total(locked, check_in, check_out)
     expires_at = (
-        timezone.now() + payment_deadline()
+        timezone.now() + timedelta(minutes=settings.PAYMENT_EXPIRY_MINUTES)
         if status == Reservation.Status.OCZEKUJE_NA_PLATNOSC
         else None
     )
 
     reservation = None
-    for attempt in range(5):
+    for _ in range(5):
         try:
-            with transaction.atomic():
-                reservation = Reservation.objects.create(
-                    code=generate_code(),
-                    client=client,
-                    room=locked,
-                    check_in=check_in,
-                    check_out=check_out,
-                    guests=guests,
-                    total_price=total_price,
-                    status=status,
-                    notes=notes,
-                    source=source,
-                    expires_at=expires_at,
-                    created_by=actor if getattr(actor, "is_authenticated", False) else None,
-                    checked_in_at=(
-                        timezone.now()
-                        if status == Reservation.Status.ZAMELDOWANA
-                        else None
-                    ),
-                )
+            reservation = Reservation.objects.create(
+                code=generate_code(),
+                client=client,
+                room=locked,
+                check_in=check_in,
+                check_out=check_out,
+                guests=guests,
+                total_price=calculate_total(locked, check_in, check_out),
+                status=status,
+                notes=notes,
+                expires_at=expires_at,
+                created_by=actor if getattr(actor, "is_authenticated", False) else None,
+            )
             break
         except IntegrityError:
-            if attempt == 4:
-                raise
-    if reservation is None:  # pragma: no cover - zabezpieczenie typów
+            continue
+    if reservation is None:
         raise APIException("Nie udało się utworzyć rezerwacji.")
 
-    if status == Reservation.Status.ZAMELDOWANA:
-        Payment.objects.create(
-            transaction_id=generate_transaction_id("PAY-REC"),
-            reservation=reservation,
-            amount=reservation.total_price,
-            currency=settings.PAYMENT_CURRENCY,
-            method=method,
-            status=Payment.Status.COMPLETED,
-            paid_at=timezone.now(),
-            session_token=Payment.generate_session_token(),
-            provider="recepcja",
-        )
-    else:
-        _create_payment(reservation, method)
+    from apps.payments.models import Payment
+
+    _create_payment(
+        reservation,
+        method,
+        Payment.Status.COMPLETED
+        if status == Reservation.Status.ZAMELDOWANA
+        else Payment.Status.PENDING,
+    )
     return reservation
 
 
@@ -259,38 +194,35 @@ def create_reservation(
 def update_reservation(
     reservation: Reservation,
     *,
-    room: Room | None = None,
+    room=None,
     check_in: date | None = None,
     check_out: date | None = None,
     guests: int | None = None,
     notes: str | None = None,
     client_data: dict | None = None,
-    actor=None,
 ) -> Reservation:
-    """Aktualizuje dane rezerwacji z ponowną walidacją dostępności i ceny."""
+    """Edycja rezerwacji z ponowną walidacją terminu i ceny."""
     new_room = room or reservation.room
     new_check_in = check_in or reservation.check_in
     new_check_out = check_out or reservation.check_out
     new_guests = guests if guests is not None else reservation.guests
+    locked = {
+        room_id: Room.objects.select_for_update().get(pk=room_id)
+        for room_id in sorted({reservation.room_id, new_room.pk})
+    }
+    new_room = locked[new_room.pk]
 
-    locked = lock_rooms(reservation.room_id, new_room.pk)
-
-    if not new_room.is_active and new_room.pk != reservation.room_id:
-        raise ValidationError({"room": ["Pokój jest wyłączony z oferty."]})
-    if not locked[new_room.pk].is_active and reservation.status not in (
+    if not new_room.is_active and reservation.status not in (
         Reservation.Status.ZAMELDOWANA,
         Reservation.Status.ZREALIZOWANA,
     ):
         raise ValidationError({"room": ["Pokój jest wyłączony z oferty."]})
-
     validate_stay(new_check_in, new_check_out, new_guests, new_room)
 
-    blocking_status = reservation.status in Reservation.BLOCKING_STATUSES
-    if blocking_status:
-        conflict = find_conflict(
+    if reservation.status in Reservation.BLOCKING_STATUSES:
+        if find_conflict(
             new_room, new_check_in, new_check_out, exclude_reservation_id=reservation.pk
-        )
-        if conflict is not None:
+        ):
             raise ReservationConflict(
                 "Wybrany pokój jest zajęty w nowym przedziale dat (kolizja terminów)."
             )
@@ -299,35 +231,25 @@ def update_reservation(
     reservation.check_in = new_check_in
     reservation.check_out = new_check_out
     reservation.guests = new_guests
-    if blocking_status or reservation.status == Reservation.Status.ANULOWANA:
-        # Cena jest przeliczana tylko dla rezerwacji, które nadal obowiązują;
-        # dla historycznych rekordów zachowujemy pierwotną wartość.
-        if reservation.status not in Reservation.TERMINAL_STATUSES:
-            reservation.total_price = calculate_total(new_room, new_check_in, new_check_out)
+    if reservation.status not in Reservation.TERMINAL_STATUSES:
+        reservation.total_price = calculate_total(new_room, new_check_in, new_check_out)
     if notes is not None:
         reservation.notes = notes
-
     if client_data:
-        client = reservation.client
         for field in ("first_name", "last_name", "email", "phone", "address", "invoice_details"):
-            if field in client_data and client_data[field] is not None:
-                setattr(client, field, client_data[field])
-        client.save()
-
+            if client_data.get(field) is not None:
+                setattr(reservation.client, field, client_data[field])
+        reservation.client.save()
     reservation.save()
 
-    # Kwota oczekującej płatności musi odpowiadać nowej cenie pobytu.
-    pending_payment = (
-        reservation.payments.filter(status="PENDING").order_by("-created_at", "-id").first()
-    )
-    if pending_payment is not None and reservation.status not in Reservation.TERMINAL_STATUSES:
-        pending_payment.amount = reservation.total_price
-        pending_payment.save(update_fields=["amount", "updated_at"])
+    pending = reservation.payments.filter(status="PENDING").first()
+    if pending and reservation.status not in Reservation.TERMINAL_STATUSES:
+        pending.amount = reservation.total_price
+        pending.save(update_fields=["amount", "updated_at"])
     return reservation
 
 
-#: Dozwolone przejścia pomiędzy statusami rezerwacji.
-ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+ALLOWED_TRANSITIONS = {
     Reservation.Status.NOWA: {
         Reservation.Status.OCZEKUJE_NA_PLATNOSC,
         Reservation.Status.POTWIERDZONA_OPLACONA,
@@ -350,23 +272,9 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
 }
 
 
-def can_transition(current: str, target: str) -> bool:
-    return target in ALLOWED_TRANSITIONS.get(current, set())
-
-
 @transaction.atomic
-def change_status(
-    reservation: Reservation,
-    target: str,
-    *,
-    actor=None,
-    reason: str = "",
-) -> Reservation:
-    """Zmienia status rezerwacji zgodnie z jawnym grafem przejść.
-
-    Efekty uboczne (zwrot płatności, rozliczenie płatności przy potwierdzeniu)
-    wykonywane są w tej samej transakcji bazodanowej.
-    """
+def change_status(reservation: Reservation, target: str) -> Reservation:
+    """Zmienia status zgodnie z diagramem stanów; efekty w jednej transakcji."""
     from apps.payments.models import Payment
 
     reservation = Reservation.objects.select_for_update().get(pk=reservation.pk)
@@ -374,14 +282,13 @@ def change_status(
         raise ValidationError({"status": ["Nieznany status rezerwacji."]})
     if target == reservation.status:
         return reservation
-    if not can_transition(reservation.status, target):
+    if target not in ALLOWED_TRANSITIONS.get(reservation.status, set()):
         raise InvalidStatusTransition(
             f"Nie można zmienić statusu z {reservation.status} na {target}."
         )
 
     now = timezone.now()
     if target == Reservation.Status.POTWIERDZONA_OPLACONA:
-        # Potwierdzenie wymaga rozliczonej płatności (webhook, recepcja lub manager).
         latest = reservation.latest_payment()
         if latest and latest.status == Payment.Status.PENDING:
             latest.status = Payment.Status.COMPLETED
@@ -399,9 +306,6 @@ def change_status(
             raise ValidationError(
                 {"status": ["Nie można zameldować gościa przed datą przyjazdu."]}
             )
-        reservation.checked_in_at = now
-    elif target == Reservation.Status.ZREALIZOWANA:
-        reservation.checked_out_at = now
     elif target == Reservation.Status.ANULOWANA:
         _refund_if_paid(reservation, now)
     elif target == Reservation.Status.ODRZUCONA:
@@ -417,87 +321,60 @@ def change_status(
 
 
 def _refund_if_paid(reservation: Reservation, now) -> None:
-    """Zwraca środki z opłaconej rezerwacji (pełny zwrot - założenie projektu)."""
-    from apps.payments.models import Payment
-
-    completed = reservation.payments.filter(status=Payment.Status.COMPLETED)
-    for payment in completed:
-        payment.status = Payment.Status.REFUNDED
+    """Pełny zwrot opłaconej rezerwacji (założenie projektu)."""
+    for payment in reservation.payments.filter(status="COMPLETED"):
+        payment.status = "REFUNDED"
         payment.refunded_at = now
         payment.save(update_fields=["status", "refunded_at", "updated_at"])
 
 
 def resolve_client(user, client_data: dict):
-    """Zwraca (lub tworzy) profil klienta dla rezerwacji.
-
-    * zalogowany klient - aktualizuje własny profil i używa go,
-    * personel - tworzy/wyszukuje profil gościa po adresie e-mail,
-    * gość anonimowy - tworzy profil bez powiązanego konta.
-    """
+    """Profil klienta: konto online, gość recepcji lub gość anonimowy."""
     from apps.accounts.models import Client
 
-    client_data = client_data or {}
-    first_name = str(client_data.get("imie", "")).strip()
-    last_name = str(client_data.get("nazwisko", "")).strip()
-    email = str(client_data.get("email", "")).strip().lower()
-    phone = str(client_data.get("telefon", "")).strip()
-    address = str(client_data.get("adres", "")).strip()
-    invoice_details = str(client_data.get("daneFaktury", "") or "").strip()
+    data = client_data or {}
+    fields = {
+        "first_name": str(data.get("imie", "")).strip(),
+        "last_name": str(data.get("nazwisko", "")).strip(),
+        "email": str(data.get("email", "")).strip().lower(),
+        "phone": str(data.get("telefon", "")).strip(),
+        "address": str(data.get("adres", "")).strip(),
+        "invoice_details": str(data.get("daneFaktury", "") or "").strip(),
+    }
 
     if user is not None and getattr(user, "is_authenticated", False):
         profile = Client.objects.filter(user=user).first()
-        if profile is not None:
-            profile.first_name = first_name or profile.first_name
-            profile.last_name = last_name or profile.last_name
-            profile.email = email or profile.email
-            profile.phone = phone or profile.phone
-            profile.address = address or profile.address
-            profile.invoice_details = invoice_details
-            profile.save()
-            return profile
-        return Client.objects.create(
-            user=user,
-            first_name=first_name,
-            last_name=last_name,
-            email=email,
-            phone=phone,
-            address=address,
-            invoice_details=invoice_details,
-        )
+        if profile is None:
+            return Client.objects.create(user=user, **fields)
+        for key, value in fields.items():
+            if value:
+                setattr(profile, key, value)
+        profile.save()
+        return profile
 
-    existing = Client.objects.filter(email__iexact=email, user__isnull=True).first()
-    if existing is not None:
-        existing.first_name = first_name
-        existing.last_name = last_name
-        existing.phone = phone
-        existing.address = address
-        existing.invoice_details = invoice_details
-        existing.save()
-        return existing
-    return Client.objects.create(
-        first_name=first_name,
-        last_name=last_name,
-        email=email,
-        phone=phone,
-        address=address,
-        invoice_details=invoice_details,
-    )
+    profile = Client.objects.filter(email__iexact=fields["email"], user__isnull=True).first()
+    if profile:
+        profile.first_name = fields["first_name"]
+        profile.last_name = fields["last_name"]
+        profile.phone = fields["phone"]
+        profile.address = fields["address"]
+        profile.invoice_details = fields["invoice_details"]
+        profile.save()
+        return profile
+    return Client.objects.create(**fields)
 
 
 @transaction.atomic
 def expire_reservation(reservation: Reservation) -> bool:
     """Odrzuca nieopłaconą rezerwację po terminie i zwalnia pokój."""
-    from apps.payments.models import Payment
-
     reservation = Reservation.objects.select_for_update().get(pk=reservation.pk)
-    if reservation.status != Reservation.Status.OCZEKUJE_NA_PLATNOSC:
+    if (
+        reservation.status != Reservation.Status.OCZEKUJE_NA_PLATNOSC
+        or not reservation.expires_at
+        or reservation.expires_at > timezone.now()
+    ):
         return False
-    if not reservation.expires_at or reservation.expires_at > timezone.now():
-        return False
-
-    for payment in reservation.payments.filter(status=Payment.Status.PENDING):
-        payment.status = Payment.Status.FAILED
-        payment.save(update_fields=["status", "updated_at"])
+    reservation.payments.filter(status="PENDING").update(status="FAILED")
     reservation.status = Reservation.Status.ODRZUCONA
     reservation.save(update_fields=["status", "updated_at"])
     return True

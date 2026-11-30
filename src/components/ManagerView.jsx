@@ -97,164 +97,38 @@ export const ManagerView = () => {
     password: ''
   });
 
-  // --- WYLICZENIA DO 5 RAPORTÓW SYSTEMOWYCH (Rozdział 1.4 oraz 4 PDF) ---
-  // Dane pobierane są z REST API Django (agregacje PostgreSQL). Poniższe
-  // wyliczenia lokalne stanowią wyłącznie awaryjne dane do pierwszego renderu.
+  // --- RAPORTY Z REST API (agregacje PostgreSQL) ---
   useEffect(() => {
     loadReports({ date: reportDate, month: reportMonth });
   }, [loadReports, reportDate, reportMonth, reservations.length, rooms.length]);
 
-  const serverDaily = reportData?.daily;
-  const serverMonthly = reportData?.monthly;
-  const serverOccupancy = reportData?.occupancy;
-  const serverRanking = reportData?.ranking;
-  const serverCancellations = reportData?.cancellations;
-
   // 1. Dzienny raport przyjazdów i wyjazdów (v_dzisiejszy_ruch_gosci)
-  const localDailyReportIn = reservations.filter(
-    r => r.dataZameldowania === reportDate && !['ANULOWANA', 'ODRZUCONA'].includes(r.status)
-  );
-  const localDailyReportOut = reservations.filter(
-    r => r.dataWymeldowania === reportDate && !['ANULOWANA', 'ODRZUCONA'].includes(r.status)
-  );
-  const dailyReportIn = Array.isArray(serverDaily?.check_ins)
-    ? serverDaily.check_ins
-    : localDailyReportIn;
-  const dailyReportOut = Array.isArray(serverDaily?.check_outs)
-    ? serverDaily.check_outs
-    : localDailyReportOut;
+  const dailyReportIn = reportData?.daily?.check_ins || [];
+  const dailyReportOut = reportData?.daily?.check_outs || [];
 
-  // 2. Miesięczny raport przychodów i płatności online (v_miesieczne_przychody_i_oblozenie)
-  const completedPayments = reservations.filter(
-    r => r.platnosc && r.platnosc.status === 'COMPLETED'
-  );
-  const localTotalRevenue = completedPayments.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
-
-  const revenueByMethod = completedPayments.reduce((acc, curr) => {
-    const m = curr.platnosc.metodaPlatnosci || 'Inna';
-    acc[m] = (acc[m] || 0) + curr.kwotaCalkowita;
-    return acc;
-  }, {});
-
-  const revenueByCategory = completedPayments.reduce((acc, curr) => {
-    const cat = curr.kategoria || 'Standard';
-    acc[cat] = (acc[cat] || 0) + curr.kwotaCalkowita;
-    return acc;
-  }, {});
-
-  // Dane sformatowane dla wykresów Recharts w Panelu Managera
-  const localMethodChartData = Object.entries(revenueByMethod).map(([name, value]) => ({ name, value }));
-  const localCategoryChartData = Object.entries(revenueByCategory).map(([name, value]) => ({ name, value }));
-  const methodChartData =
-    Array.isArray(serverMonthly?.by_method) && serverMonthly.by_method.length > 0
-      ? serverMonthly.by_method
-      : localMethodChartData;
-  const categoryChartData =
-    Array.isArray(serverMonthly?.by_category) && serverMonthly.by_category.length > 0
-      ? serverMonthly.by_category
-      : localCategoryChartData;
-  const totalRevenue =
-    typeof serverMonthly?.net_revenue === 'number' ? serverMonthly.net_revenue : localTotalRevenue;
-  const paidReservationsCount =
-    typeof serverMonthly?.completed_count === 'number'
-      ? serverMonthly.completed_count
-      : completedPayments.length;
-  const avgTransaction =
-    typeof serverMonthly?.avg_transaction === 'number'
-      ? serverMonthly.avg_transaction
-      : paidReservationsCount > 0
-        ? Math.round(totalRevenue / paidReservationsCount)
-        : 0;
+  // 2. Miesięczny raport przychodów i płatności online
+  const totalRevenue = reportData?.monthly?.net_revenue || 0;
+  const paidReservationsCount = reportData?.monthly?.completed_count || 0;
+  const avgTransaction = reportData?.monthly?.avg_transaction || 0;
+  const methodChartData = reportData?.monthly?.by_method || [];
+  const categoryChartData = reportData?.monthly?.by_category || [];
 
   // 3. Raport obłożenia bazy noclegowej (Occupancy Rate)
-  const activeRooms = rooms.filter(r => r.czyAktywny);
-  const localActiveRoomsCount = activeRooms.length;
-  const localOccupiedRoomsToday = reservations.filter(r => {
-    if (['ANULOWANA', 'ODRZUCONA'].includes(r.status)) return false;
-    const s = new Date(r.dataZameldowania);
-    const e = new Date(r.dataWymeldowania);
-    const t = new Date(reportDate);
-    return t >= s && t < e;
-  }).length;
-  const activeRoomsCount =
-    typeof serverOccupancy?.active_rooms_count === 'number'
-      ? serverOccupancy.active_rooms_count
-      : localActiveRoomsCount;
-  const occupiedRoomsToday =
-    typeof serverOccupancy?.occupied_rooms_today === 'number'
-      ? serverOccupancy.occupied_rooms_today
-      : localOccupiedRoomsToday;
-  const localOccupancyRate =
-    activeRoomsCount > 0 ? Math.min(100, Math.round((occupiedRoomsToday / activeRoomsCount) * 100)) : 0;
-  const occupancyRate =
-    typeof serverOccupancy?.occupancy_rate === 'number'
-      ? serverOccupancy.occupancy_rate
-      : localOccupancyRate;
-  const localOccupancyChartData = [
-    { name: 'Zajęte', value: occupiedRoomsToday },
-    { name: 'Wolne', value: Math.max(0, activeRoomsCount - occupiedRoomsToday) }
+  const activeRoomsCount = reportData?.occupancy?.active_rooms_count || 0;
+  const occupiedRoomsToday = reportData?.occupancy?.occupied_rooms_today || 0;
+  const occupancyRate = reportData?.occupancy?.occupancy_rate || 0;
+  const occupancyChartData = reportData?.occupancy?.chart_data || [
+    { name: 'Zajęte', value: 0 },
+    { name: 'Wolne', value: 0 }
   ];
-  const occupancyChartData = Array.isArray(serverOccupancy?.chart_data) && serverOccupancy.chart_data.length > 0
-    ? serverOccupancy.chart_data
-    : localOccupancyChartData;
-
-  // Łączna liczba zarezerwowanych osobodni
-  const localTotalGuestNights = reservations
-    .filter(r => !['ANULOWANA', 'ODRZUCONA'].includes(r.status))
-    .reduce((acc, r) => {
-      const nights = Math.max(
-        1,
-        Math.ceil((new Date(r.dataWymeldowania) - new Date(r.dataZameldowania)) / (1000 * 60 * 60 * 24))
-      );
-      return acc + nights * (r.liczbaGosci || 1);
-    }, 0);
-  const totalGuestNights =
-    typeof serverOccupancy?.total_guest_nights === 'number'
-      ? serverOccupancy.total_guest_nights
-      : localTotalGuestNights;
+  const totalGuestNights = reportData?.occupancy?.total_guest_nights || 0;
 
   // 4. Ranking popularności pokoi i standardów (COUNT, SUM, AVG, GROUP BY)
-  const localRoomStats = rooms
-    .map(room => {
-      const roomRes = reservations.filter(
-        r => Number(r.roomId) === Number(room.id) && !['ANULOWANA', 'ODRZUCONA'].includes(r.status)
-      );
-      const totalEarnings = roomRes.reduce((sum, res) => sum + res.kwotaCalkowita, 0);
-      const totalNights = roomRes.reduce((sum, res) => {
-        const n = Math.max(
-          1,
-          Math.ceil((new Date(res.dataWymeldowania) - new Date(res.dataZameldowania)) / (1000 * 60 * 60 * 24))
-        );
-        return sum + n;
-      }, 0);
-      const avgStay = roomRes.length > 0 ? (totalNights / roomRes.length).toFixed(1) : '0.0';
-
-      return {
-        ...room,
-        reservationCount: roomRes.length,
-        totalNights,
-        avgStay,
-        totalEarnings
-      };
-    })
-    .sort((a, b) => b.totalEarnings - a.totalEarnings || b.reservationCount - a.reservationCount);
-  const roomStats =
-    Array.isArray(serverRanking?.rooms) && serverRanking.rooms.length > 0
-      ? serverRanking.rooms
-      : localRoomStats;
+  const roomStats = reportData?.ranking?.rooms || [];
 
   // 5. Raport anulowanych rezerwacji i nieudanych transakcji
-  const localCanceledReservations = reservations.filter(
-    r => r.status === 'ANULOWANA' || r.status === 'ODRZUCONA' || r.platnosc?.status === 'FAILED'
-  );
-  const localLostRevenue = localCanceledReservations.reduce((acc, curr) => acc + curr.kwotaCalkowita, 0);
-  const canceledReservations = Array.isArray(serverCancellations?.rows)
-    ? serverCancellations.rows
-    : localCanceledReservations;
-  const lostRevenue =
-    typeof serverCancellations?.lost_revenue === 'number'
-      ? serverCancellations.lost_revenue
-      : localLostRevenue;
+  const canceledReservations = reportData?.cancellations?.rows || [];
+  const lostRevenue = reportData?.cancellations?.lost_revenue || 0;
 
   // Obsługa CRUD Pokoi
   // Otwiera modal dodawania nowego pokoju lub edycji istniejącego

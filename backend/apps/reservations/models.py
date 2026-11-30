@@ -1,8 +1,5 @@
 """Model rezerwacji (tabela ``reservations``)."""
 
-from datetime import date
-from decimal import Decimal
-
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -37,7 +34,11 @@ class Reservation(models.Model):
     #: Statusy końcowe (nie mogą zostać potwierdzone bez ponownej walidacji).
     TERMINAL_STATUSES = (Status.ANULOWANA, Status.ODRZUCONA, Status.ZREALIZOWANA)
 
-    code = models.CharField("kod rezerwacji", max_length=24, unique=True)
+    #: Kolumny zgodne z ERD: confirmation_number, check_in_date,
+    #: check_out_date, guest_count.
+    code = models.CharField(
+        "kod rezerwacji", max_length=24, unique=True, db_column="confirmation_number"
+    )
     client = models.ForeignKey(
         Client,
         on_delete=models.PROTECT,
@@ -50,10 +51,10 @@ class Reservation(models.Model):
         related_name="reservations",
         verbose_name="pokój",
     )
-    check_in = models.DateField("data zameldowania")
-    check_out = models.DateField("data wymeldowania")
+    check_in = models.DateField("data zameldowania", db_column="check_in_date")
+    check_out = models.DateField("data wymeldowania", db_column="check_out_date")
     guests = models.PositiveSmallIntegerField(
-        "liczba gości", validators=[MinValueValidator(1)]
+        "liczba gości", validators=[MinValueValidator(1)], db_column="guest_count"
     )
     total_price = models.DecimalField(
         "całkowity koszt pobytu",
@@ -68,17 +69,9 @@ class Reservation(models.Model):
         default=Status.OCZEKUJE_NA_PLATNOSC,
     )
     notes = models.TextField("uwagi gościa", blank=True, default="")
-    source = models.CharField(
-        "źródło rezerwacji",
-        max_length=20,
-        choices=[("ONLINE", "Rezerwacja online"), ("RECEPCJA", "Recepcja (walk-in)")],
-        default="ONLINE",
-    )
     expires_at = models.DateTimeField(
         "termin opłacenia", null=True, blank=True
     )
-    checked_in_at = models.DateTimeField("data zameldowania (operacyjna)", null=True, blank=True)
-    checked_out_at = models.DateTimeField("data wymeldowania (operacyjna)", null=True, blank=True)
     created_by = models.ForeignKey(
         "accounts.User",
         on_delete=models.SET_NULL,
@@ -149,21 +142,9 @@ class Reservation(models.Model):
             return False
         return bool(self.client_id and self.client.user_id == user.id)
 
-    def overlaps(self, check_in: date, check_out: date) -> bool:
-        """Test przecięcia w przedziałach półotwartych [check_in, check_out)."""
-        return self.check_in < check_out and self.check_out > check_in
-
     def latest_payment(self):
         """Najnowsza płatność powiązana z rezerwacją."""
         return self.payments.order_by("-created_at", "-id").first()
-
-    @property
-    def paid_amount(self) -> Decimal:
-        """Suma zaksięgowanych wpłat."""
-        return sum(
-            (payment.amount for payment in self.payments.filter(status="COMPLETED")),
-            Decimal("0.00"),
-        )
 
     @property
     def is_paid(self) -> bool:

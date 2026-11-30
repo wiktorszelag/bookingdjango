@@ -1,4 +1,4 @@
-"""Usługi panelu recepcji: dzienny ruch gości i rezerwacje walk-in."""
+"""UsĹ‚ugi panelu recepcji: dzienny ruch goĹ›ci i rezerwacje walk-in."""
 
 from datetime import date
 
@@ -7,18 +7,19 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.payments.models import Payment
-from apps.reservations.models import Reservation
-from apps.reservations.services import create_reservation
+
+from .models import Reservation
+from .services import create_reservation
 
 MOVEMENT_VIEW = "v_dzisiejszy_ruch_gosci"
 EXCLUDED_FOR_DAILY_VIEW = (Reservation.Status.ANULOWANA, Reservation.Status.ODRZUCONA)
 
 
 def fetch_daily_traffic_view() -> list[dict]:
-    """Odczytuje dzisiejszy ruch gości z widoku SQL ``v_dzisiejszy_ruch_gosci``.
+    """Odczytuje dzisiejszy ruch goĹ›ci z widoku SQL ``v_dzisiejszy_ruch_gosci``.
 
     Zapytanie jest parametryzowane (brak konkatenacji SQL), a widok sam
-    ogranicza dane do bieżącej daty serwera.
+    ogranicza dane do bieĹĽÄ…cej daty serwera.
     """
     with connection.cursor() as cursor:
         cursor.execute(
@@ -45,10 +46,10 @@ def fetch_daily_traffic_view() -> list[dict]:
 
 
 def daily_traffic(day: date | None = None) -> dict:
-    """Dane dziennego ruchu gości (przyjazdy i wyjazdy) dla wskazanego dnia.
+    """Dane dziennego ruchu goĹ›ci (przyjazdy i wyjazdy) dla wskazanego dnia.
 
-    Dla dnia bieżącego korzysta z widoku SQL wymaganego przez dokumentację,
-    dla pozostałych dat - z zapytań ORM (widok jest z definicji "dzisiejszy").
+    Dla dnia bieĹĽÄ…cego korzysta z widoku SQL wymaganego przez dokumentacjÄ™,
+    dla pozostaĹ‚ych dat - z zapytaĹ„ ORM (widok jest z definicji "dzisiejszy").
     """
     day = day or timezone.localdate()
     is_today = day == timezone.localdate()
@@ -88,20 +89,20 @@ def daily_traffic(day: date | None = None) -> dict:
 
 
 def create_walk_in(*, room, client, check_in: date, check_out: date, guests: int, notes: str, method: str, actor):
-    """Rezerwacja bezpośrednia w recepcji - od razu zameldowana i opłacona."""
+    """Rezerwacja bezpoĹ›rednia w recepcji - od razu zameldowana i opĹ‚acona."""
     today = timezone.localdate()
     if check_in != today:
         raise ValidationError(
             {
                 "dataZameldowania": [
-                    "Rezerwacja walk-in musi rozpoczynać się w dniu dzisiejszym. "
-                    "Rezerwacje na przyszłe terminy należy utworzyć standardowo."
+                    "Rezerwacja walk-in musi rozpoczynaÄ‡ siÄ™ w dniu dzisiejszym. "
+                    "Rezerwacje na przyszĹ‚e terminy naleĹĽy utworzyÄ‡ standardowo."
                 ]
             }
         )
     allowed = [choice[0] for choice in Payment.Method.choices]
     if method not in allowed:
-        raise ValidationError({"metodaPlatnosci": ["Nieznana metoda płatności."]})
+        raise ValidationError({"metodaPlatnosci": ["Nieznana metoda pĹ‚atnoĹ›ci."]})
 
     return create_reservation(
         room=room,
@@ -111,7 +112,7 @@ def create_walk_in(*, room, client, check_in: date, check_out: date, guests: int
         guests=guests,
         notes=notes,
         method=method,
-        source="RECEPCJA",
         status=Reservation.Status.ZAMELDOWANA,
         actor=actor,
     )
+

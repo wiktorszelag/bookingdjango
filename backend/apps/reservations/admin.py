@@ -18,7 +18,7 @@ class ReservationAdmin(admin.ModelAdmin):
         "status",
         "created_at",
     )
-    list_filter = ("status", "source", "check_in", "check_out")
+    list_filter = ("status", "check_in", "check_out")
     search_fields = (
         "code",
         "client__first_name",
@@ -29,4 +29,4 @@ class ReservationAdmin(admin.ModelAdmin):
     date_hierarchy = "check_in"
     autocomplete_fields = ("room",)
     list_select_related = ("client", "room")
-    readonly_fields = ("code", "created_at", "updated_at", "checked_in_at", "checked_out_at")
+    readonly_fields = ("code", "created_at", "updated_at")

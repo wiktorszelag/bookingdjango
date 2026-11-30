@@ -18,7 +18,7 @@ from .serializers import (
     SimulatePaymentSerializer,
     payment_payload,
 )
-from .services import (
+from .payments_service import (
     create_payment_session,
     process_signed_webhook,
     simulate_payment,
@@ -107,7 +107,6 @@ class SimulatePaymentView(APIView):
             payment,
             status=data["status"],
             method=data.get("payment_method") or None,
-            actor=user,
         )
         payment = result["payment"]
         payment.refresh_from_db()
@@ -211,7 +210,7 @@ class OnSitePaymentView(APIView):
         from django.db import transaction
         from django.utils import timezone
 
-        from .services import generate_transaction_id
+        from .payments_service import generate_transaction_id
 
         method = str(request.data.get("method") or request.data.get("metodaPlatnosci") or "").strip()
         allowed = [choice[0] for choice in Payment.Method.choices]
@@ -256,7 +255,6 @@ class OnSitePaymentView(APIView):
                 method=method,
                 status=Payment.Status.COMPLETED,
                 paid_at=timezone.now(),
-                provider="recepcja",
                 session_token=Payment.generate_session_token(),
             )
             reservation.status = Reservation.Status.POTWIERDZONA_OPLACONA

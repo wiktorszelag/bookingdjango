@@ -73,6 +73,8 @@ class User(AbstractBaseUser, PermissionsMixin):
         "login",
         max_length=150,
         unique=True,
+        # Nazwa kolumny zgodna z ERD (tabela users.username).
+        db_column="username",
         validators=[
             RegexValidator(
                 regex=r"^[\w.@+-]+$",
@@ -80,6 +82,8 @@ class User(AbstractBaseUser, PermissionsMixin):
             )
         ],
     )
+    # Kolumna password_hash zgodnie z ERD; hash generuje Django.
+    password = models.CharField("hasło", max_length=128, db_column="password_hash")
     email = models.EmailField("adres e-mail", max_length=254, unique=True)
     first_name = models.CharField("imię", max_length=100)
     last_name = models.CharField("nazwisko", max_length=100)
@@ -204,7 +208,12 @@ class Client(models.Model):
     phone = models.CharField("telefon", max_length=30)
     address = models.CharField("adres zamieszkania", max_length=255)
     invoice_details = models.CharField(
-        "dane do faktury", max_length=255, blank=True, default=""
+        "dane do faktury",
+        max_length=255,
+        blank=True,
+        default="",
+        # Nazwa kolumny zgodna z ERD (tabela clients.invoice_data).
+        db_column="invoice_data",
     )
     created_at = models.DateTimeField("data utworzenia", auto_now_add=True)
     updated_at = models.DateTimeField("data aktualizacji", auto_now=True)
@@ -221,10 +230,6 @@ class Client(models.Model):
 
     def __str__(self) -> str:
         return f"{self.first_name} {self.last_name} <{self.email}>"
-
-    @property
-    def full_name(self) -> str:
-        return f"{self.first_name} {self.last_name}".strip()
 
     def is_owned_by(self, user) -> bool:
         return bool(self.user_id and user and user.is_authenticated and self.user_id == user.id)

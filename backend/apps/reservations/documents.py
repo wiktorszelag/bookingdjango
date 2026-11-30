@@ -396,7 +396,6 @@ def build_payment_confirmation_pdf(payment) -> bytes:
                 ("Metoda płatności", payment.method),
                 ("Status", payment.status),
                 ("Data księgowania", human_datetime(payment.paid_at)),
-                ("Operator", payment.provider),
             ],
             styles,
         )

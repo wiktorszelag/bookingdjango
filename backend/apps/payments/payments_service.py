@@ -1,4 +1,4 @@
-"""Usługi płatności: sesje, podpisy HMAC, webhooki i symulator bramki."""
+"""Logika płatności: sesje, podpisy HMAC, webhooki i symulator bramki."""
 
 import hashlib
 import hmac
@@ -13,7 +13,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.reservations.models import Reservation
-from apps.reservations.services import find_conflict, lock_rooms
+from apps.reservations.services import change_status
 
 from .models import Payment
 
@@ -31,7 +31,7 @@ class SignatureError(APIException):
 
 
 def generate_transaction_id(prefix: str = "PAY-SES") -> str:
-    """Generuje unikalny identyfikator transakcji bramki (bezpieczny w URL)."""
+    """Generuje unikalny identyfikator transakcji (bezpieczny w adresie URL)."""
     for _ in range(20):
         candidate = f"{prefix}-{secrets.token_hex(4).upper()}"
         if not Payment.objects.filter(transaction_id=candidate).exists():
@@ -46,98 +46,79 @@ def compute_signature(raw_body: bytes) -> str:
 
 
 def signature_header(raw_body: bytes) -> str:
-    """Buduje wartość nagłówka ``X-Payment-Signature``."""
     return f"sha256={compute_signature(raw_body)}"
 
 
 def verify_signature(raw_body: bytes, header_value: str | None) -> bool:
-    """Weryfikuje podpis w stałym czasie (odporny na timing attack)."""
+    """Porównuje podpis w stałym czasie (ochrona przed timing attack)."""
     if not header_value:
         return False
     expected = header_value.strip()
     if expected.startswith("sha256="):
         expected = expected[len("sha256="):]
-    if not expected:
-        return False
-    return hmac.compare_digest(compute_signature(raw_body), expected.lower())
+    return bool(expected) and hmac.compare_digest(
+        compute_signature(raw_body), expected.lower()
+    )
 
 
 def _already_processed(payment: Payment) -> dict:
     return {
-        "processed": True,
         "already_processed": True,
         "payment": payment,
-        "transaction_id": payment.transaction_id,
         "reservation_id": payment.reservation_id,
         "reservation_status": payment.reservation.status,
         "payment_status": payment.status,
     }
 
 
-def _confirm_reservation(payment: Payment) -> None:
-    """Potwierdza rezerwację po zaksięgowaniu płatności (z walidacją dostępności)."""
-    from apps.reservations.services import change_status
+def _apply_completed(payment: Payment) -> None:
+    """Zaksięgowanie płatności.
 
+    Anulowanej/odrzuconej rezerwacji nie przywracamy - spóźniona wpłata jest
+    oznaczana jako zwrócona. Rezerwacja po terminie płatności jest odrzucana,
+    a środki zwracane. Dzięki temu opóźniony webhook nie wskrzesza rezerwacji.
+    """
     reservation = Reservation.objects.select_for_update().get(pk=payment.reservation_id)
     now = timezone.now()
 
-    if reservation.status in (
-        Reservation.Status.OCZEKUJE_NA_PLATNOSC,
-        Reservation.Status.NOWA,
-    ):
-        # Jeśli minął termin płatności, pokój mógł zostać sprzedany innemu gościowi.
-        if (
-            reservation.status == Reservation.Status.OCZEKUJE_NA_PLATNOSC
-            and reservation.expires_at
-            and reservation.expires_at < now
-        ):
-            lock_rooms(reservation.room_id)
-            conflict = find_conflict(
-                reservation.room,
-                reservation.check_in,
-                reservation.check_out,
-                exclude_reservation_id=reservation.pk,
-            )
-            if conflict is not None:
-                payment.status = Payment.Status.REFUNDED
-                payment.save(update_fields=["status", "updated_at"])
-                reservation.status = Reservation.Status.ODRZUCONA
-                reservation.save(update_fields=["status", "updated_at"])
-                return
-        change_status(reservation, Reservation.Status.POTWIERDZONA_OPLACONA)
+    if reservation.status in Reservation.TERMINAL_STATUSES:
+        payment.status = Payment.Status.REFUNDED
+        payment.refunded_at = now
+        payment.save(update_fields=["status", "refunded_at", "updated_at"])
         return
 
-    if reservation.status in (Reservation.Status.ANULOWANA, Reservation.Status.ODRZUCONA):
-        # Płatność spóźniona: potwierdzenie wyłącznie po ponownej walidacji terminu.
-        lock_rooms(reservation.room_id)
-        conflict = find_conflict(
-            reservation.room,
-            reservation.check_in,
-            reservation.check_out,
-            exclude_reservation_id=reservation.pk,
-        )
-        if conflict is None:
-            reservation.status = Reservation.Status.POTWIERDZONA_OPLACONA
-            reservation.save(update_fields=["status", "updated_at"])
-        else:
-            payment.status = Payment.Status.REFUNDED
-            payment.save(update_fields=["status", "updated_at"])
+    if (
+        reservation.status == Reservation.Status.OCZEKUJE_NA_PLATNOSC
+        and reservation.expires_at
+        and reservation.expires_at < now
+    ):
+        reservation.status = Reservation.Status.ODRZUCONA
+        reservation.save(update_fields=["status", "updated_at"])
+        payment.status = Payment.Status.REFUNDED
+        payment.refunded_at = now
+        payment.save(update_fields=["status", "refunded_at", "updated_at"])
+        return
+
+    payment.status = Payment.Status.COMPLETED
+    payment.paid_at = now
+    payment.save(update_fields=["status", "paid_at", "updated_at"])
+    if reservation.status in (
+        Reservation.Status.NOWA,
+        Reservation.Status.OCZEKUJE_NA_PLATNOSC,
+    ):
+        change_status(reservation, Reservation.Status.POTWIERDZONA_OPLACONA)
 
 
 @transaction.atomic
-def process_payment_event(payload: dict, *, event_id: str = "") -> dict:
-    """Przetwarza zdarzenie płatności w sposób atomowy i idempotentny.
-
-    Zwraca słownik opisujący wynik; powtórne zdarzenie nie zmienia stanu
-    (żadnego podwójnego księgowania przychodu).
-    """
+def process_payment_event(payload: dict) -> dict:
+    """Przetwarza zdarzenie płatności atomowo i idempotentnie."""
     transaction_id = str(payload.get("transaction_id") or "").strip()
     if not transaction_id:
         raise WebhookError("Brak identyfikatora transakcji.")
 
     payment = (
         Payment.objects.select_for_update()
-        .select_related("reservation", "reservation__room")
+        .select_related("reservation")
         .filter(transaction_id=transaction_id)
         .first()
     )
@@ -148,28 +129,18 @@ def process_payment_event(payload: dict, *, event_id: str = "") -> dict:
     if status not in {"COMPLETED", "FAILED", "REFUNDED"}:
         raise WebhookError("Nieobsługiwany status transakcji.")
 
-    event_id = (event_id or str(payload.get("event_id") or "")).strip()
-    if event_id and event_id == payment.last_event_id:
-        return _already_processed(payment)
-
-    # Idempotencja: powtórzenie zdarzenia nie zmienia stanu.
+    # Powtórzone zdarzenie nie zmienia stanu ani nie księguje przychodu drugi raz.
     if status == payment.status and (
         status != Payment.Status.COMPLETED or payment.paid_at is not None
     ):
-        if event_id:
-            payment.last_event_id = event_id
-            payment.save(update_fields=["last_event_id", "updated_at"])
         return _already_processed(payment)
     if payment.status == Payment.Status.REFUNDED and status == Payment.Status.COMPLETED:
         return _already_processed(payment)
 
-    amount_raw = payload.get("amount")
-    if amount_raw is None:
-        raise WebhookError("Brak kwoty transakcji.")
     try:
-        amount = Decimal(str(amount_raw)).quantize(Decimal("0.01"))
+        amount = Decimal(str(payload.get("amount"))).quantize(Decimal("0.01"))
     except Exception:  # noqa: BLE001 - walidacja formatu kwoty
-        raise WebhookError("Nieprawidłowy format kwoty transakcji.")
+        raise WebhookError("Brak lub nieprawidłowy format kwoty transakcji.")
     if amount != payment.amount:
         raise WebhookError(
             f"Kwota transakcji ({amount}) nie zgadza się z kwotą rezerwacji "
@@ -182,69 +153,60 @@ def process_payment_event(payload: dict, *, event_id: str = "") -> dict:
 
     method = str(payload.get("payment_method") or "").strip()
     if method:
-        allowed = [choice[0] for choice in Payment.Method.choices]
-        if method not in allowed:
+        if method not in [value for value, _ in Payment.Method.choices]:
             raise WebhookError("Nieznana metoda płatności.")
         payment.method = method
 
     now = timezone.now()
     if status == Payment.Status.COMPLETED:
         if payment.status == Payment.Status.PENDING:
-            payment.status = Payment.Status.COMPLETED
-            payment.paid_at = now
-        payment.save()
-        _confirm_reservation(payment)
+            _apply_completed(payment)
+        elif payment.status != Payment.Status.COMPLETED:
+            payment.save(update_fields=["method", "updated_at"])
     elif status == Payment.Status.FAILED:
         if payment.status == Payment.Status.PENDING:
             payment.status = Payment.Status.FAILED
-        payment.save()
-        reservation = Reservation.objects.select_for_update().get(pk=payment.reservation_id)
-        if reservation.status == Reservation.Status.OCZEKUJE_NA_PLATNOSC:
-            reservation.status = Reservation.Status.ODRZUCONA
-            reservation.save(update_fields=["status", "updated_at"])
+            payment.save(update_fields=["status", "method", "updated_at"])
+            reservation = Reservation.objects.select_for_update().get(
+                pk=payment.reservation_id
+            )
+            if reservation.status == Reservation.Status.OCZEKUJE_NA_PLATNOSC:
+                reservation.status = Reservation.Status.ODRZUCONA
+                reservation.save(update_fields=["status", "updated_at"])
     elif status == Payment.Status.REFUNDED:
         if payment.status == Payment.Status.COMPLETED:
             payment.status = Payment.Status.REFUNDED
             payment.refunded_at = now
-        payment.save()
-
-    if event_id:
-        payment.last_event_id = event_id
-        payment.save(update_fields=["last_event_id", "updated_at"])
+            payment.save(update_fields=["status", "refunded_at", "updated_at"])
 
     payment.refresh_from_db()
     reservation = Reservation.objects.get(pk=payment.reservation_id)
 
-    if status == Payment.Status.COMPLETED and payment.status == Payment.Status.COMPLETED:
-        transaction.on_commit(lambda: _send_confirmation_safely(payment))
-    if status == Payment.Status.REFUNDED:
-        transaction.on_commit(lambda: _send_refund_safely(payment))
+    if payment.status == Payment.Status.COMPLETED and status == Payment.Status.COMPLETED:
+        transaction.on_commit(lambda: _send_email(payment, "confirmation"))
+    if status == Payment.Status.REFUNDED and payment.status == Payment.Status.REFUNDED:
+        transaction.on_commit(lambda: _send_email(payment, "refund"))
 
     return {
-        "processed": True,
         "already_processed": False,
         "payment": payment,
-        "transaction_id": payment.transaction_id,
         "reservation_id": reservation.id,
         "reservation_status": reservation.status,
         "payment_status": payment.status,
     }
 
 
-def _send_confirmation_safely(payment: Payment) -> None:
-    from apps.documents.emails import send_reservation_confirmation
+def _send_email(payment: Payment, kind: str) -> None:
+    from apps.reservations.emails import send_refund_notification, send_reservation_confirmation
 
-    send_reservation_confirmation(payment.reservation)
-
-
-def _send_refund_safely(payment: Payment) -> None:
-    from apps.documents.emails import send_refund_notification
-
-    send_refund_notification(payment.reservation)
+    if kind == "refund":
+        send_refund_notification(payment.reservation)
+    else:
+        send_reservation_confirmation(payment.reservation)
 
 
 def process_signed_webhook(raw_body: bytes, signature: str | None) -> dict:
-    """Weryfikuje podpis i przetwarza zdarzenie webhooka."""
+    """Weryfikuje podpis HMAC i przetwarza zdarzenie."""
     if not verify_signature(raw_body, signature):
         raise SignatureError()
     try:
@@ -257,39 +219,28 @@ def process_signed_webhook(raw_body: bytes, signature: str | None) -> dict:
 
 
 @transaction.atomic
-def simulate_payment(
-    payment: Payment,
-    *,
-    status: str,
-    method: str | None = None,
-    actor=None,
-) -> dict:
-    """Symuluje podpisane zdarzenie bramki (tryb demonstracyjny).
+def simulate_payment(payment: Payment, *, status: str, method: str | None = None) -> dict:
+    """Buduje i podpisuje zdarzenie bramki (tylko tryb demonstracyjny).
 
-    Zdarzenie jest budowane i podpisywane po stronie serwera, a następnie
-    przechodzi przez tę samą weryfikację HMAC co webhook zewnętrzny.
+    Zdarzenie przechodzi przez tę samą weryfikację HMAC co webhook zewnętrzny.
     """
     if not settings.PAYMENT_SIMULATOR_ENABLED:
         raise PermissionDenied("Symulator płatności jest wyłączony w tej konfiguracji.")
 
-    reservation = payment.reservation
     payload = {
         "transaction_id": payment.transaction_id,
-        "reservation_code": reservation.confirmation_number,
+        "reservation_code": payment.reservation.confirmation_number,
         "amount": str(payment.amount),
         "currency": payment.currency,
         "payment_method": method or payment.method,
         "status": status,
-        "event_id": f"SIM-{secrets.token_hex(8).upper()}",
-        "provider": "symulator",
     }
     raw_body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    signature = signature_header(raw_body)
-    return process_signed_webhook(raw_body, signature)
+    return process_signed_webhook(raw_body, signature_header(raw_body))
 
 
 def create_payment_session(reservation: Reservation, method: str | None = None) -> Payment:
-    """Tworzy nową sesję płatniczą dla rezerwacji (kolejna próba płatności)."""
+    """Tworzy kolejną sesję płatniczą dla rezerwacji."""
     if reservation.status in Reservation.TERMINAL_STATUSES:
         raise ValidationError(
             {"reservation": ["Nie można opłacić anulowanej, odrzuconej lub zakończonej rezerwacji."]}
@@ -297,9 +248,8 @@ def create_payment_session(reservation: Reservation, method: str | None = None) 
     if reservation.is_paid:
         raise ValidationError({"reservation": ["Rezerwacja jest już opłacona."]})
 
-    allowed = [choice[0] for choice in Payment.Method.choices]
     method = method or Payment.Method.BLIK
-    if method not in allowed:
+    if method not in [value for value, _ in Payment.Method.choices]:
         raise ValidationError({"payment_method": ["Nieznana metoda płatności."]})
 
     payment = Payment.objects.create(
@@ -310,7 +260,6 @@ def create_payment_session(reservation: Reservation, method: str | None = None) 
         method=method,
         status=Payment.Status.PENDING,
         session_token=Payment.generate_session_token(),
-        provider="symulator",
     )
     if reservation.status == Reservation.Status.NOWA:
         reservation.status = Reservation.Status.OCZEKUJE_NA_PLATNOSC
@@ -319,10 +268,3 @@ def create_payment_session(reservation: Reservation, method: str | None = None) 
         )
         reservation.save(update_fields=["status", "expires_at", "updated_at"])
     return payment
-
-
-def payment_public_data(payment: Payment) -> dict:
-    """Dane płatności dla odpowiedzi API (bez tokenu sesji)."""
-    from .serializers import payment_payload
-
-    return payment_payload(payment, include_token=False)

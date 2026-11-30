@@ -11,11 +11,6 @@ from apps.accounts.views import (
     StaffListCreateView,
 )
 from apps.core.views import HealthView
-from apps.documents.views import (
-    PaymentInvoicePDFView,
-    RegistrationCardPDFView,
-    ReservationVoucherPDFView,
-)
 from apps.hotel.views import (
     RoomCategoryDetailView,
     RoomCategoryListCreateView,
@@ -29,25 +24,23 @@ from apps.payments.views import (
     PaymentWebhookView,
     SimulatePaymentView,
 )
-from apps.reception.views import (
+from apps.reservations.views import (
+    CancellationsReportView,
     CheckInView,
     CheckOutView,
-    DailyTrafficView,
-    WalkInView,
-)
-from apps.reports.views import (
-    CancellationsReportView,
     DailyTrafficReportView,
+    DailyTrafficView,
     MonthlyRevenueReportView,
-    OccupancyRateReportView,
-    RoomRankingReportView,
-)
-from apps.reservations.views import (
     MyReservationsView,
-    ReservationCancelView,
+    OccupancyRateReportView,
+    PaymentInvoicePDFView,
+    RegistrationCardPDFView,
     ReservationDetailView,
     ReservationListCreateView,
     ReservationStatusView,
+    ReservationVoucherPDFView,
+    RoomRankingReportView,
+    WalkInView,
 )
 
 urlpatterns = [
@@ -82,11 +75,6 @@ urlpatterns = [
         "reservations/<int:pk>/status/",
         ReservationStatusView.as_view(),
         name="reservation-status",
-    ),
-    path(
-        "reservations/<int:pk>/cancel/",
-        ReservationCancelView.as_view(),
-        name="reservation-cancel",
     ),
     path(
         "reservations/<str:code>/voucher/",

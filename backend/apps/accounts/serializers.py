@@ -50,23 +50,6 @@ def validate_password_strength(password: str, user=None) -> str:
     return password
 
 
-class ClientSerializer(serializers.ModelSerializer):
-    """Dane klienta w formacie używanym przez interfejs (imie, nazwisko...)."""
-
-    imie = serializers.CharField(source="first_name")
-    nazwisko = serializers.CharField(source="last_name")
-    telefon = serializers.CharField(source="phone", allow_blank=True)
-    adres = serializers.CharField(source="address", allow_blank=True)
-    daneFaktury = serializers.CharField(
-        source="invoice_details", allow_blank=True, required=False
-    )
-
-    class Meta:
-        model = Client
-        fields = ["id", "imie", "nazwisko", "email", "telefon", "adres", "daneFaktury"]
-        read_only_fields = ["id"]
-
-
 class RegisterSerializer(serializers.Serializer):
     """Rejestracja publiczna - zawsze tworzy konto klienta."""
 

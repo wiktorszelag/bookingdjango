@@ -10,7 +10,7 @@ import logging
 from django.conf import settings
 from django.core.mail import EmailMessage
 
-from .pdf import build_payment_confirmation_pdf, build_voucher_pdf
+from .documents import build_payment_confirmation_pdf, build_voucher_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +76,3 @@ def send_refund_notification(reservation) -> bool:
         f"Pozdrawiamy,\n{settings.HOTEL_INFO['nazwa']}\n"
     )
     return _send(subject, body, client.email, [])
-
-
-def send_walk_in_confirmation(reservation) -> bool:
-    """Potwierdzenie rezerwacji recepcyjnej (walk-in)."""
-    return send_reservation_confirmation(reservation)

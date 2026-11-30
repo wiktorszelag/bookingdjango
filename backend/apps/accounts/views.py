@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.permissions import IsManager
 
-from .models import Role, User, UserRole
+from .models import Role, User
 from .serializers import RegisterSerializer, StaffSerializer, user_payload
 
 

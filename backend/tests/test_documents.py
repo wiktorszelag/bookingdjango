@@ -2,7 +2,7 @@
 
 from apps.payments.models import Payment
 from apps.reservations.models import Reservation
-from apps.documents.pdf import FONT_NAME, FONT_BOLD, _ensure_fonts, pln
+from apps.reservations.documents import FONT_NAME, FONT_BOLD, _ensure_fonts, pln
 from reportlab.pdfbase import pdfmetrics
 
 from .base import BaseAPITestCase

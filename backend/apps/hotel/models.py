@@ -24,7 +24,9 @@ class RoomCategory(models.Model):
 class Room(models.Model):
     """Pokój/apartament hotelowy (tabela ``rooms``)."""
 
-    number = models.CharField("numer pokoju", max_length=10, unique=True)
+    number = models.CharField(
+        "numer pokoju", max_length=10, unique=True, db_column="room_number"
+    )
     name = models.CharField("nazwa pokoju", max_length=150)
     category = models.ForeignKey(
         RoomCategory,
@@ -73,10 +75,3 @@ class Room(models.Model):
 
     def __str__(self) -> str:
         return f"{self.number} — {self.name}"
-
-    @property
-    def image_address(self) -> str:
-        """Zwraca adres zdjęcia: przesłany plik ma priorytet nad URL-em."""
-        if self.image:
-            return self.image.url
-        return self.image_url

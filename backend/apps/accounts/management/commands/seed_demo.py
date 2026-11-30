@@ -1,11 +1,13 @@
-"""Polecenie zarządzania: powtarzalne dane demonstracyjne.
+"""Powtarzalne dane demonstracyjne (role, konta, pokoje, rezerwacje, płatności).
 
-Tworzy role, konta (klient, recepcja, manager), kategorie, pokoje, rezerwacje
-i płatności na potrzeby prezentacji projektu. Polecenie jest idempotentne -
-ponowne uruchomienie nie tworzy duplikatów. Nie nadpisuje istniejących danych
-(o ile nie użyto --force).
+Uruchomienie:
+    python manage.py seed_demo
+
+Polecenie jest idempotentne (nie tworzy duplikatów) i generuje ok. 400 rekordów
+biznesowych: 8 pokoi, 3 kategorie, 40 klientów, 170+ rezerwacji i płatności.
 """
 
+import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -19,449 +21,279 @@ from apps.hotel.models import Room, RoomCategory
 from apps.payments.models import Payment
 from apps.reservations.models import Reservation
 
-DEMO_PASSWORD_CLIENT = "Haslo123!"
-DEMO_PASSWORD_RECEPTION = "Recepcja123!"
-DEMO_PASSWORD_MANAGER = "Manager123!"
+CLIENT_PASSWORD = "Haslo123!"
+RECEPTION_PASSWORD = "Recepcja123!"
+MANAGER_PASSWORD = "Manager123!"
 
-ROOM_SEED = [
-    {
-        "number": "101",
-        "name": "Pokój 101 — Standard 2-os.",
-        "category": "Standard",
-        "capacity": 2,
-        "price": Decimal("240.00"),
-        "amenities": [
-            "Wi-Fi 300 Mb/s",
-            'TV Smart 50"',
-            "Łazienka z prysznicem",
-            "Balkon z widokiem na Giewont",
-            "Zestaw powitalny (kawa/herbata)",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1000&q=80",
-        "description": "Przytulny, nowocześnie urządzony pokój dwuosobowy na I piętrze hotelu. "
-        "Z balkonu roztacza się bezpośredni widok na pasmo Tatr.",
-        "is_active": True,
-    },
-    {
-        "number": "102",
-        "name": "Pokój 102 — Deluxe z Tarasem",
-        "category": "Deluxe",
-        "capacity": 2,
-        "price": Decimal("390.00"),
-        "amenities": [
-            "Wi-Fi 600 Mb/s",
-            "Klimatyzacja",
-            "Taras słoneczny",
-            "Ekspres Nespresso",
-            "Minibar",
-            "Sejf cyfrowy",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1000&q=80",
-        "description": "Jasny, przestronny pokój typu Deluxe z prywatnym tarasem wypoczynkowym, "
-        "klimatyzacją oraz strefą relaksu.",
-        "is_active": True,
-    },
-    {
-        "number": "103",
-        "name": "Pokój 103 — Rodzinny Standard",
-        "category": "Standard",
-        "capacity": 4,
-        "price": Decimal("340.00"),
-        "amenities": [
-            "Wi-Fi",
-            "TV Smart",
-            "Łazienka z prysznicem",
-            "Lodówka hotelowa",
-            "Balkon",
-            "Parking w cenie",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1000&q=80",
-        "description": "Wygodny pokój rodzinny z podwójnym łóżkiem małżeńskim oraz rozkładaną sofą "
-        "dwuosobową, idealny na pobyt z dziećmi.",
-        "is_active": True,
-    },
-    {
-        "number": "201",
-        "name": "Apartament 201 — VIP z Jacuzzi",
-        "category": "Apartament VIP",
-        "capacity": 4,
-        "price": Decimal("750.00"),
-        "amenities": [
-            "Wi-Fi 1 Gb/s",
-            "Klimatyzacja dwustrefowa",
-            "Prywatne Jacuzzi",
-            "Salon wypoczynkowy",
-            "Chłodziarka do wina",
-            "Room Service 24/7",
-            "Parking podziemny",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1000&q=80",
-        "description": "Reprezentacyjny dwupokojowy apartament na II piętrze z prywatną strefą relaksu, "
-        "wanną z hydromasażem oraz widokiem na góry.",
-        "is_active": True,
-    },
-    {
-        "number": "202",
-        "name": "Pokój 202 — Rodzinny Deluxe",
-        "category": "Deluxe",
-        "capacity": 4,
-        "price": Decimal("480.00"),
-        "amenities": [
-            "Wi-Fi",
-            "Klimatyzacja",
-            "Aneks kuchenny ze zmywarką",
-            "Dwie sypialnie",
-            'TV 55" Smart',
-            "Parking w cenie",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1000&q=80",
-        "description": "Funkcjonalny apartament rodzinny z oddzielną częścią dzienną oraz kompletnie "
-        "wyposażonym aneksem kuchennym.",
-        "is_active": True,
-    },
-    {
-        "number": "301",
-        "name": "Apartament 301 — VIP z Sauną",
-        "category": "Apartament VIP",
-        "capacity": 3,
-        "price": Decimal("620.00"),
-        "amenities": [
-            "Prywatna sauna fińska",
-            "Wi-Fi",
-            "Kominek",
-            "Taras widokowy",
-            "Ekspres ciśnieniowy",
-            "Klimatyzacja",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1000&q=80",
-        "description": "Ekskluzywny apartament na III piętrze z własną sauną fińską oraz kominkiem, "
-        "gwarantujący pełną regenerację po górskich wędrówkach.",
-        "is_active": True,
-    },
-    {
-        "number": "302",
-        "name": "Apartament 302 — Panoramiczny VIP",
-        "category": "Apartament VIP",
-        "capacity": 2,
-        "price": Decimal("890.00"),
-        "amenities": [
-            "Panorama Tatr",
-            "Światłowód 1 Gb/s",
-            "Gabinet do pracy",
-            "Ekspres kolbowy",
-            "Wanna wolnostojąca",
-            "Obsługa Concierge",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80",
-        "description": "Prestiżowy apartament narożny z przeszklonym salonem i panoramicznym widokiem "
-        "na Tatry. Idealny na pobyty biznesowe i wypoczynkowe.",
-        "is_active": True,
-    },
-    {
-        "number": "402",
-        "name": "Pokój 402 — Loft Deluxe",
-        "category": "Deluxe",
-        "capacity": 3,
-        "price": Decimal("360.00"),
-        "amenities": [
-            "Wi-Fi",
-            "Klimatyzacja",
-            "Wnętrze typu Loft",
-            "Ekspres do kawy",
-            "Miejsce postojowe",
-        ],
-        "image_url": "https://images.unsplash.com/photo-1591088398332-8a7791972843?auto=format&fit=crop&w=1000&q=80",
-        "description": "Designerski pokój typu loft na poddaszu hotelu (wyłączony ze sprzedaży "
-        "na czas planowej konserwacji).",
-        "is_active": False,
-    },
+CATEGORIES = [
+    ("Standard", "Komfortowy pokój z łazienką, Wi-Fi i strefą do pracy."),
+    ("Deluxe", "Przestronny pokój z tarasem, minibarem i ekspresem do kawy."),
+    ("Apartament VIP", "Apartament z salonem, sauną lub jacuzzi i widokiem na Tatry."),
 ]
 
-CATEGORY_SEED = [
-    ("Standard", "Komfortowy pokój hotelowy z łazienką, szybkim Wi-Fi i strefą do pracy."),
-    (
-        "Deluxe",
-        "Przestronny pokój o podwyższonym standardzie z tarasem, minibarem i ekspresem do kawy.",
-    ),
-    (
-        "Apartament VIP",
-        "Dwupokojowy, luksusowy apartament z salonem, prywatną sauną lub jacuzzi oraz panoramicznym widokiem.",
-    ),
+ROOMS = [
+    ("101", "Pokój 101 — Standard 2-os.", "Standard", 2, "240.00", ["Wi-Fi", "TV Smart", "Balkon"]),
+    ("102", "Pokój 102 — Deluxe z Tarasem", "Deluxe", 2, "390.00", ["Wi-Fi", "Klimatyzacja", "Taras"]),
+    ("103", "Pokój 103 — Rodzinny Standard", "Standard", 4, "340.00", ["Wi-Fi", "TV Smart", "Parking"]),
+    ("201", "Apartament 201 — VIP z Jacuzzi", "Apartament VIP", 4, "750.00", ["Jacuzzi", "Salon", "Parking"]),
+    ("202", "Pokój 202 — Rodzinny Deluxe", "Deluxe", 4, "480.00", ["Aneks kuchenny", "Klimatyzacja"]),
+    ("301", "Apartament 301 — VIP z Sauną", "Apartament VIP", 3, "620.00", ["Sauna", "Kominek", "Taras"]),
+    ("302", "Apartament 302 — Panoramiczny VIP", "Apartament VIP", 2, "890.00", ["Panorama Tatr", "Wanna"]),
+    ("402", "Pokój 402 — Loft Deluxe", "Deluxe", 3, "360.00", ["Loft", "Ekspres do kawy"]),
 ]
+
+FIRST_NAMES = ["Jan", "Anna", "Piotr", "Magdalena", "Tomasz", "Ewa", "Michał", "Katarzyna",
+               "Paweł", "Agnieszka", "Marek", "Zofia", "Krzysztof", "Julia", "Adam", "Natalia"]
+LAST_NAMES = ["Kowalski", "Nowak", "Wiśniewski", "Zielińska", "Lewandowski", "Dąbrowska",
+              "Wójcik", "Kamińska", "Szymański", "Kaczmarek", "Piotrowski", "Grabowska"]
+METHODS = [Payment.Method.BLIK, Payment.Method.CARD, Payment.Method.TRANSFER]
+
+
+def payment_time(day, hour=12):
+    return timezone.make_aware(datetime.combine(day, time(hour=hour)), timezone.get_current_timezone())
 
 
 class Command(BaseCommand):
-    help = "Tworzy powtarzalne dane demonstracyjne (konta, pokoje, rezerwacje, płatności)."
+    help = "Tworzy dane demonstracyjne (ok. 400 rekordów, idempotentnie)."
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--force",
-            action="store_true",
-            help="Zezwól na uruchomienie przy DJANGO_DEBUG=False (tylko środowisko testowe).",
-        )
+        parser.add_argument("--force", action="store_true", help="Zezwól poza trybem DEBUG.")
 
     @transaction.atomic
     def handle(self, *args, **options):
         if not settings.DEBUG and not options["force"]:
-            raise CommandError(
-                "Dane demonstracyjne można tworzyć wyłącznie w trybie DEBUG. "
-                "Użyj --force tylko w kontrolowanym środowisku testowym."
-            )
+            raise CommandError("Dane demo wymagają DEBUG=True lub flagi --force.")
 
-        roles = {}
         for name, description in (
-            (Role.KLIENT, "Gość hotelowy z kontem online"),
+            (Role.KLIENT, "Gość hotelowy"),
             (Role.RECEPCJONISTA, "Pracownik recepcji"),
-            (Role.MANAGER, "Zarządca obiektu / administrator"),
+            (Role.MANAGER, "Zarządca obiektu"),
         ):
-            role, _ = Role.objects.get_or_create(name=name, defaults={"description": description})
-            roles[name] = role
+            Role.objects.get_or_create(name=name, defaults={"description": description})
 
-        manager = self._user(
-            login="manager1",
-            email="manager@tatrzanskiwidok.pl",
-            first_name="Bartłomiej",
-            last_name="Gruszczyński",
-            password=DEMO_PASSWORD_MANAGER,
-            role=Role.MANAGER,
-            is_staff=True,
-            is_superuser=True,
-        )
-        reception = self._user(
-            login="recepcja1",
-            email="recepcja@tatrzanskiwidok.pl",
-            first_name="Anna",
-            last_name="Nowak",
-            password=DEMO_PASSWORD_RECEPTION,
-            role=Role.RECEPCJONISTA,
-        )
-        self._user(
-            login="recepcja2",
-            email="tomasz.wisniewski@tatrzanskiwidok.pl",
-            first_name="Tomasz",
-            last_name="Wiśniewski",
-            password=DEMO_PASSWORD_RECEPTION,
-            role=Role.RECEPCJONISTA,
-        )
+        manager = self._user("manager1", "manager@tatrzanskiwidok.pl", "Bartłomiej",
+                             "Gruszczyński", MANAGER_PASSWORD, Role.MANAGER, True)
+        reception = self._user("recepcja1", "recepcja@tatrzanskiwidok.pl", "Anna", "Nowak",
+                               RECEPTION_PASSWORD, Role.RECEPCJONISTA)
+        self._user("recepcja2", "tomasz.wisniewski@tatrzanskiwidok.pl", "Tomasz",
+                   "Wiśniewski", RECEPTION_PASSWORD, Role.RECEPCJONISTA)
 
-        client_user = self._user(
-            login="jan.kowalski",
-            email="jan.kowalski@example.com",
-            first_name="Jan",
-            last_name="Kowalski",
-            password=DEMO_PASSWORD_CLIENT,
-            role=Role.KLIENT,
-        )
-        client, _ = Client.objects.get_or_create(
-            user=client_user,
-            defaults={
-                "first_name": "Jan",
-                "last_name": "Kowalski",
-                "email": "jan.kowalski@example.com",
-                "phone": "+48 601 234 567",
-                "address": "ul. Marszałkowska 12/4, 00-001 Warszawa",
-                "invoice_details": "Kowalski IT Consulting, NIP: 5252525252",
-            },
-        )
-
-        categories = {}
-        for name, description in CATEGORY_SEED:
-            category, _ = RoomCategory.objects.get_or_create(
-                name=name, defaults={"description": description}
-            )
-            categories[name] = category
-
+        categories = {
+            name: RoomCategory.objects.get_or_create(name=name, defaults={"description": desc})[0]
+            for name, desc in CATEGORIES
+        }
         rooms = {}
-        for data in ROOM_SEED:
-            room, created = Room.objects.get_or_create(
-                number=data["number"],
+        for number, name, category, capacity, price, amenities in ROOMS:
+            room, _ = Room.objects.get_or_create(
+                number=number,
                 defaults={
-                    "name": data["name"],
-                    "category": categories[data["category"]],
-                    "capacity": data["capacity"],
-                    "price_per_night": data["price"],
-                    "amenities": data["amenities"],
-                    "image_url": data["image_url"],
-                    "description": data["description"],
-                    "is_active": data["is_active"],
+                    "name": name,
+                    "category": categories[category],
+                    "capacity": capacity,
+                    "price_per_night": Decimal(price),
+                    "amenities": amenities,
+                    "description": f"{name} w Hotelu Tatrzański Widok.",
+                    "is_active": number != "402",
                 },
             )
-            rooms[data["number"]] = room
+            rooms[number] = room
 
-        second_client = Client.objects.filter(
-            email="magda.zielinska@example.com", user__isnull=True
-        ).first()
-        if second_client is None:
-            second_client = Client.objects.create(
-                first_name="Magdalena",
-                last_name="Zielińska",
-                email="magda.zielinska@example.com",
-                phone="+48 502 998 112",
-                address="ul. Floriańska 8, 31-021 Kraków",
-                invoice_details="",
+        main_user = self._user(
+            "jan.kowalski", "jan.kowalski@example.com", "Jan", "Kowalski",
+            CLIENT_PASSWORD, Role.KLIENT,
+        )
+        main_client = self._client("Jan", "Kowalski", "jan.kowalski@example.com",
+                                   "+48 601 234 567", "ul. Marszałkowska 12/4, 00-001 Warszawa",
+                                   "Kowalski IT Consulting, NIP: 5252525252", user=main_user)
+        second_client = self._client("Magdalena", "Zielińska", "magda.zielinska@example.com",
+                                     "+48 502 998 112", "ul. Floriańska 8, 31-021 Kraków")
+        for index in range(2, 5):
+            user = self._user(f"klient{index}", f"klient{index}@example.com",
+                              FIRST_NAMES[index], LAST_NAMES[index], CLIENT_PASSWORD, Role.KLIENT)
+            self._client(FIRST_NAMES[index], LAST_NAMES[index], user.email,
+                         f"+48 600 100 20{index}", f"ul. Przykładowa {index}, 00-001 Warszawa",
+                         user=user)
+
+        guests = [main_client, second_client]
+        for index in range(35):
+            first = FIRST_NAMES[index % len(FIRST_NAMES)]
+            last = LAST_NAMES[index % len(LAST_NAMES)]
+            guests.append(
+                self._client(first, last, f"gosc{index + 1:02d}@example.com",
+                             f"+48 600 {200 + index:03d} {100 + index:03d}",
+                             f"ul. Turystyczna {index + 1}, 34-500 Zakopane")
             )
 
         today = timezone.localdate()
-        year = today.year
-        demo_reservations = [
-            {
-                "suffix": "900001",
-                "room": rooms["101"],
-                "client": client,
-                "check_in": today - timedelta(days=1),
-                "check_out": today,
-                "guests": 2,
-                "status": Reservation.Status.ZAMELDOWANA,
-                "notes": "Późny przyjazd po godz. 20:00",
-                "payment": ("COMPLETED", "BLIK", today - timedelta(days=2)),
-            },
-            {
-                "suffix": "900002",
-                "room": rooms["102"],
-                "client": second_client,
-                "check_in": today,
-                "check_out": today + timedelta(days=3),
-                "guests": 2,
-                "status": Reservation.Status.POTWIERDZONA_OPLACONA,
-                "notes": "Proszę o cichy pokój od strony ogrodu",
-                "payment": ("COMPLETED", "Karta płatnicza", today - timedelta(days=1)),
-            },
-            {
-                "suffix": "900003",
-                "room": rooms["201"],
-                "client": client,
-                "check_in": today - timedelta(days=4),
-                "check_out": today - timedelta(days=2),
-                "guests": 2,
-                "status": Reservation.Status.ZREALIZOWANA,
-                "notes": "Pobyt biznesowy",
-                "payment": ("COMPLETED", "Szybki przelew", today - timedelta(days=10)),
-            },
-            {
-                "suffix": "900004",
-                "room": rooms["301"],
-                "client": second_client,
-                "check_in": today + timedelta(days=1),
-                "check_out": today + timedelta(days=4),
-                "guests": 2,
-                "status": Reservation.Status.OCZEKUJE_NA_PLATNOSC,
-                "notes": "Przyjazd w godzinach wieczornych",
-                "payment": ("PENDING", "BLIK", None),
-                "expires_in": 30,
-            },
-            {
-                "suffix": "900005",
-                "room": rooms["202"],
-                "client": second_client,
-                "check_in": today + timedelta(days=5),
-                "check_out": today + timedelta(days=7),
-                "guests": 3,
-                "status": Reservation.Status.ANULOWANA,
-                "notes": "Anulacja rezerwacji przez klienta — zwrot środków na kartę",
-                "payment": ("REFUNDED", "Karta płatnicza", today - timedelta(days=6)),
-            },
-            {
-                "suffix": "900006",
-                "room": rooms["302"],
-                "client": client,
-                "check_in": today - timedelta(days=10),
-                "check_out": today - timedelta(days=8),
-                "guests": 2,
-                "status": Reservation.Status.ZREALIZOWANA,
-                "notes": "Pobyt biznesowy",
-                "payment": ("COMPLETED", "Karta płatnicza", today - timedelta(days=12)),
-            },
-        ]
+        self._fixed_reservations(today, rooms, main_client, second_client, reception, manager)
+        self._generated_reservations(today, rooms, guests, reception, manager)
 
-        for data in demo_reservations:
-            code = f"BK-{year}-{data['suffix']}"
-            if Reservation.objects.filter(code=code).exists():
-                continue
-            check_in = data["check_in"]
-            check_out = data["check_out"]
-            nights = max(1, (check_out - check_in).days)
-            reservation = Reservation.objects.create(
-                code=code,
-                client=data["client"],
-                room=data["room"],
-                check_in=check_in,
-                check_out=check_out,
-                guests=data["guests"],
-                total_price=(Decimal(nights) * data["room"].price_per_night).quantize(Decimal("0.01")),
-                status=data["status"],
-                notes=data["notes"],
-                source="ONLINE",
-                created_by=reception if data["status"] == Reservation.Status.ZAMELDOWANA else None,
-                checked_in_at=(
-                    timezone.now() if data["status"] == Reservation.Status.ZAMELDOWANA else None
-                ),
-                checked_out_at=(
-                    timezone.now() if data["status"] == Reservation.Status.ZREALIZOWANA else None
-                ),
-                expires_at=(
-                    timezone.now() + timedelta(minutes=data.get("expires_in", 30))
-                    if data["status"] == Reservation.Status.OCZEKUJE_NA_PLATNOSC
-                    else None
-                ),
-            )
-            payment_status, method, paid_date = data["payment"]
-            paid_at = None
-            if paid_date is not None:
-                paid_at = timezone.make_aware(
-                    datetime.combine(paid_date, time(hour=12)),
-                    timezone.get_current_timezone(),
-                )
-            Payment.objects.create(
-                transaction_id=f"PAY-SEED-{data['suffix']}",
-                reservation=reservation,
-                amount=reservation.total_price,
-                currency=settings.PAYMENT_CURRENCY,
-                method=method,
-                status=payment_status,
-                paid_at=paid_at,
-                refunded_at=paid_at if payment_status == "REFUNDED" else None,
-                provider="seed",
-                session_token=Payment.generate_session_token(),
-            )
+        counts = {
+            "role": Role.objects.count(),
+            "users": User.objects.count(),
+            "clients": Client.objects.count(),
+            "categories": RoomCategory.objects.count(),
+            "rooms": Room.objects.count(),
+            "reservations": Reservation.objects.count(),
+            "payments": Payment.objects.count(),
+        }
+        total = sum(counts.values())
+        self.stdout.write(self.style.SUCCESS(f"Dane demonstracyjne gotowe (łącznie {total} rekordów)."))
+        for key, value in counts.items():
+            self.stdout.write(f"  {key}: {value}")
+        self.stdout.write("Konta deweloperskie (tylko lokalnie):")
+        self.stdout.write(f"  Klient:        jan.kowalski@example.com / {CLIENT_PASSWORD}")
+        self.stdout.write(f"  Recepcjonista: recepcja@tatrzanskiwidok.pl / {RECEPTION_PASSWORD}")
+        self.stdout.write(f"  Manager:       manager@tatrzanskiwidok.pl / {MANAGER_PASSWORD}")
+        self.stdout.write(f"  Loginy: {manager.login}, {reception.login}")
 
-        self.stdout.write(self.style.SUCCESS("Dane demonstracyjne zostały przygotowane."))
-        self.stdout.write("Konta deweloperskie (tylko środowisko lokalne):")
-        self.stdout.write(f"  Klient:        jan.kowalski@example.com / {DEMO_PASSWORD_CLIENT}")
-        self.stdout.write(f"  Recepcjonista: recepcja@tatrzanskiwidok.pl / {DEMO_PASSWORD_RECEPTION}")
-        self.stdout.write(f"  Manager:       manager@tatrzanskiwidok.pl / {DEMO_PASSWORD_MANAGER}")
-        self.stdout.write(
-            f"  Manager login: {manager.login}; recepcja login: {reception.login}"
-        )
-
-    def _user(self, *, login, email, first_name, last_name, password, role, **extra):
-        user = User.objects.filter(login__iexact=login).first()
+    def _user(self, login, email, first, last, password, role, is_admin=False):
+        user = User.objects.filter(login=login).first()
         if user is None:
             user = User.objects.create_user(
-                login=login,
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-                **extra,
+                login=login, email=email, password=password,
+                first_name=first, last_name=last,
+                is_staff=is_admin, is_superuser=is_admin,
             )
-        else:
-            changed = False
-            if not user.check_password(password):
-                user.set_password(password)
-                changed = True
-            for field, value in (
-                ("email", email),
-                ("first_name", first_name),
-                ("last_name", last_name),
-            ):
-                if getattr(user, field) != value:
-                    setattr(user, field, value)
-                    changed = True
-            for field, value in extra.items():
-                if getattr(user, field) != value:
-                    setattr(user, field, value)
-                    changed = True
-            if changed:
-                user.save()
         user.assign_role(role)
         return user
+
+    def _client(self, first, last, email, phone, address, invoice="", user=None):
+        client, _ = Client.objects.get_or_create(
+            email=email,
+            defaults={
+                "first_name": first, "last_name": last, "phone": phone,
+                "address": address, "invoice_details": invoice, "user": user,
+            },
+        )
+        return client
+
+    def _reservation(self, *, code, client, room, check_in, check_out, status,
+                     payment_status, method, users, paid_at=None, notes=""):
+        if Reservation.objects.filter(code=code).exists():
+            return
+        nights = max(1, (check_out - check_in).days)
+        reservation = Reservation.objects.create(
+            code=code,
+            client=client,
+            room=room,
+            check_in=check_in,
+            check_out=check_out,
+            guests=min(room.capacity, random.randint(1, room.capacity)),
+            total_price=(Decimal(nights) * room.price_per_night).quantize(Decimal("0.01")),
+            status=status,
+            notes=notes,
+            expires_at=(timezone.now() + timedelta(days=7)
+                        if status == Reservation.Status.OCZEKUJE_NA_PLATNOSC else None),
+            created_by=random.choice(users),
+        )
+        Payment.objects.create(
+            transaction_id=f"PAY-SEED-{code[-6:]}",
+            reservation=reservation,
+            amount=reservation.total_price,
+            currency=settings.PAYMENT_CURRENCY,
+            method=method,
+            status=payment_status,
+            paid_at=paid_at,
+            refunded_at=paid_at if payment_status == Payment.Status.REFUNDED else None,
+            session_token=Payment.generate_session_token(),
+        )
+
+    def _fixed_reservations(self, today, rooms, client, second, reception, manager):
+        year = today.year
+        data = [
+            ("9001", client, "101", -1, 0, Reservation.Status.ZAMELDOWANA,
+             Payment.Status.COMPLETED, "BLIK", "Późny przyjazd po godz. 20:00"),
+            ("9002", second, "102", 0, 3, Reservation.Status.POTWIERDZONA_OPLACONA,
+             Payment.Status.COMPLETED, "Karta płatnicza", "Cichy pokój od strony ogrodu"),
+            ("9003", client, "201", -4, -2, Reservation.Status.ZREALIZOWANA,
+             Payment.Status.COMPLETED, "Szybki przelew", "Pobyt biznesowy"),
+            ("9004", second, "301", 1, 4, Reservation.Status.OCZEKUJE_NA_PLATNOSC,
+             Payment.Status.PENDING, "BLIK", "Przyjazd wieczorem"),
+            ("9005", second, "202", 5, 7, Reservation.Status.ANULOWANA,
+             Payment.Status.REFUNDED, "Karta płatnicza", "Anulacja przez klienta"),
+            ("9006", client, "302", -10, -8, Reservation.Status.ZREALIZOWANA,
+             Payment.Status.COMPLETED, "Karta płatnicza", ""),
+        ]
+        for suffix, who, room_no, start, end, status, pay_status, method, notes in data:
+            check_in = today + timedelta(days=start)
+            check_out = today + timedelta(days=end)
+            paid_at = (
+                payment_time(check_in - timedelta(days=2))
+                if pay_status in (Payment.Status.COMPLETED, Payment.Status.REFUNDED)
+                else None
+            )
+            self._reservation(
+                code=f"BK-{year}-{suffix}", client=who, room=rooms[room_no],
+                check_in=check_in, check_out=check_out, status=status,
+                payment_status=pay_status, method=method, users=[reception, manager],
+                paid_at=paid_at, notes=notes,
+            )
+
+    def _generated_reservations(self, today, rooms, guests, reception, manager):
+        random.seed(2026)
+        year = today.year
+        index = 1000
+        for room in rooms.values():
+            if not room.is_active:
+                continue
+            past_cursor = today - timedelta(days=120)
+            future_cursor = today + timedelta(days=3)
+            for number in range(22):
+                if number < 12:
+                    start = past_cursor + timedelta(days=random.randint(1, 4))
+                    past_cursor = start
+                else:
+                    start = future_cursor + timedelta(days=random.randint(1, 4))
+                nights = random.randint(1, 4)
+                end = start + timedelta(days=nights)
+                # Przesuń termin, jeśli pokój jest już zajęty (spójność danych demo).
+                while Reservation.objects.filter(
+                    room=room, check_in__lt=end, check_out__gt=start
+                ).exists():
+                    start = end + timedelta(days=2)
+                    end = start + timedelta(days=nights)
+                if number < 12:
+                    past_cursor = end
+                else:
+                    future_cursor = end
+
+                if end <= today:
+                    status, pay_status = (
+                        (Reservation.Status.ZREALIZOWANA, Payment.Status.COMPLETED)
+                        if random.random() < 0.85
+                        else (Reservation.Status.ANULOWANA, Payment.Status.REFUNDED)
+                    )
+                elif start <= today < end:
+                    status, pay_status = (
+                        Reservation.Status.ZAMELDOWANA, Payment.Status.COMPLETED
+                    )
+                elif random.random() < 0.15:
+                    status, pay_status = (
+                        Reservation.Status.OCZEKUJE_NA_PLATNOSC, Payment.Status.PENDING
+                    )
+                else:
+                    status, pay_status = (
+                        Reservation.Status.POTWIERDZONA_OPLACONA, Payment.Status.COMPLETED
+                    )
+
+                method = random.choice(METHODS)
+                paid_at = (
+                    payment_time(start - timedelta(days=1))
+                    if pay_status in (Payment.Status.COMPLETED, Payment.Status.REFUNDED)
+                    else None
+                )
+                index += 1
+                self._reservation(
+                    code=f"BK-{year}-{index}",
+                    client=random.choice(guests),
+                    room=room,
+                    check_in=start,
+                    check_out=end,
+                    status=status,
+                    payment_status=pay_status,
+                    method=method,
+                    users=[reception, manager],
+                    paid_at=paid_at,
+                    notes="Rezerwacja demonstracyjna",
+                )

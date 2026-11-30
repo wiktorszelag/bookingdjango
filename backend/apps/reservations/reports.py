@@ -1,7 +1,7 @@
 """Raporty i analityka oparte na rzeczywistych danych z PostgreSQL.
 
-Wszystkie wartoĹ›ci liczone sÄ… zapytaniami ORM/SQL (COUNT, SUM, AVG, GROUP BY),
-bez ĹĽadnych danych atrap ani zaszytych na staĹ‚e statystyk.
+Wszystkie wartoĂ„Ä…Ă˘â‚¬Ĺźci liczone sÄ‚â€žĂ˘â‚¬Â¦ zapytaniami ORM/SQL (COUNT, SUM, AVG, GROUP BY),
+bez Ă„Ä…Ă„Ëťadnych danych atrap ani zaszytych na staĂ„Ä…Ă˘â‚¬Ĺˇe statystyk.
 """
 
 from datetime import date, datetime, time, timedelta
@@ -15,8 +15,9 @@ from django.utils import timezone
 from apps.core.utils import money
 from apps.hotel.models import Room
 from apps.payments.models import Payment
-from apps.reservations.models import Reservation
-from apps.reservations.services import active_blocking_filter
+
+from .models import Reservation
+from .services import active_blocking_filter
 
 NON_REVENUE_STATUSES = (Reservation.Status.ANULOWANA, Reservation.Status.ODRZUCONA)
 POPULARITY_EXCLUDED = (Reservation.Status.ANULOWANA, Reservation.Status.ODRZUCONA)
@@ -28,7 +29,7 @@ def _aware_start(day: date) -> datetime:
 
 
 def parse_month(value: str | None) -> tuple[date, date]:
-    """Zwraca poczÄ…tek i koniec (wyĹ‚Ä…czny) miesiÄ…ca w formacie YYYY-MM."""
+    """Zwraca poczÄ‚â€žĂ˘â‚¬Â¦tek i koniec (wyĂ„Ä…Ă˘â‚¬ĹˇÄ‚â€žĂ˘â‚¬Â¦czny) miesiÄ‚â€žĂ˘â‚¬Â¦ca w formacie YYYY-MM."""
     today = timezone.localdate()
     if not value:
         start = today.replace(day=1)
@@ -39,7 +40,7 @@ def parse_month(value: str | None) -> tuple[date, date]:
         except ValueError:
             from rest_framework.exceptions import ValidationError
 
-            raise ValidationError({"month": ["NieprawidĹ‚owy format miesiÄ…ca (oczekiwano RRRR-MM)."]})
+            raise ValidationError({"month": ["NieprawidĂ„Ä…Ă˘â‚¬Ĺˇowy format miesiÄ‚â€žĂ˘â‚¬Â¦ca (oczekiwano RRRR-MM)."]})
     if start.month == 12:
         end = date(start.year + 1, 1, 1)
     else:
@@ -75,7 +76,7 @@ def active_rooms_count() -> int:
 
 
 def occupied_rooms_on(day: date) -> int:
-    """Liczba pokoi zajÄ™tych w danym dniu (przedziaĹ‚ pĂłĹ‚otwarty)."""
+    """Liczba pokoi zajÄ‚â€žĂ˘â€žËtych w danym dniu (przedziaĂ„Ä…Ă˘â‚¬Ĺˇ pĂ„â€šÄąâ€šĂ„Ä…Ă˘â‚¬Ĺˇotwarty)."""
     return (
         Reservation.objects.filter(
             check_in__lte=day, check_out__gt=day
@@ -88,7 +89,7 @@ def occupied_rooms_on(day: date) -> int:
 
 
 def period_room_nights(start: date, end: date) -> tuple[int, int]:
-    """Zwraca (zajÄ™te osobodoby, zajÄ™te doby pokojowe) w przedziale [start, end)."""
+    """Zwraca (zajÄ‚â€žĂ˘â€žËte osobodoby, zajÄ‚â€žĂ˘â€žËte doby pokojowe) w przedziale [start, end)."""
     days = (end - start).days
     if days <= 0:
         return 0, 0
@@ -110,17 +111,17 @@ def period_room_nights(start: date, end: date) -> tuple[int, int]:
 
 
 def occupancy_rate(day: date | None = None, start: date | None = None, end: date | None = None) -> dict:
-    """Raport obĹ‚oĹĽenia obiektu.
+    """Raport obĂ„Ä…Ă˘â‚¬ĹˇoĂ„Ä…Ă„Ëťenia obiektu.
 
-    * ``occupancy_rate`` - procent pokoi zajÄ™tych w wybranym dniu (zgodny z UI),
-    * ``occupancy_rate_period`` - procent wykorzystania dostÄ™pnych pokojodĂłb
-      w przedziale [start, end) liczony jako zajÄ™te_doby / (aktywne_pokoje * dni).
+    * ``occupancy_rate`` - procent pokoi zajÄ‚â€žĂ˘â€žËtych w wybranym dniu (zgodny z UI),
+    * ``occupancy_rate_period`` - procent wykorzystania dostÄ‚â€žĂ˘â€žËpnych pokojodĂ„â€šÄąâ€šb
+      w przedziale [start, end) liczony jako zajÄ‚â€žĂ˘â€žËte_doby / (aktywne_pokoje * dni).
     """
     day = day or timezone.localdate()
     if start and end and end <= start:
         from rest_framework.exceptions import ValidationError
 
-        raise ValidationError({"end_date": ["Data koĹ„cowa musi byÄ‡ pĂłĹşniejsza niĹĽ poczÄ…tkowa."]})
+        raise ValidationError({"end_date": ["Data koĂ„Ä…Ă˘â‚¬Ĺľcowa musi byÄ‚â€žĂ˘â‚¬Ë‡ pĂ„â€šÄąâ€šĂ„Ä…ÄąĹşniejsza niĂ„Ä…Ă„Ëť poczÄ‚â€žĂ˘â‚¬Â¦tkowa."]})
     start = start or day.replace(day=1)
     if end is None:
         end = date(start.year + 1, 1, 1) if start.month == 12 else date(start.year, start.month + 1, 1)
@@ -161,14 +162,14 @@ def occupancy_rate(day: date | None = None, start: date | None = None, end: date
         "total_guest_nights": all_time_guest_nights,
         "guest_nights_period": guest_nights,
         "chart_data": [
-            {"name": "ZajÄ™te", "value": occupied_today},
+            {"name": "ZajÄ‚â€žĂ˘â€žËte", "value": occupied_today},
             {"name": "Wolne", "value": max(0, active - occupied_today)},
         ],
     }
 
 
 def monthly_revenue(month: str | None = None) -> dict:
-    """MiesiÄ™czny raport finansowy: wpĹ‚aty, zwroty, przychĂłd netto i podziaĹ‚ metod."""
+    """MiesiÄ‚â€žĂ˘â€žËczny raport finansowy: wpĂ„Ä…Ă˘â‚¬Ĺˇaty, zwroty, przychĂ„â€šÄąâ€šd netto i podziaĂ„Ä…Ă˘â‚¬Ĺˇ metod."""
     start, end = parse_month(month)
     start_dt = _aware_start(start)
     end_dt = _aware_start(end)
@@ -240,13 +241,13 @@ def monthly_revenue(month: str | None = None) -> dict:
 
 
 def room_ranking() -> dict:
-    """Ranking popularnoĹ›ci pokoi i standardĂłw (COUNT, SUM, AVG, GROUP BY)."""
+    """Ranking popularnoĂ„Ä…Ă˘â‚¬Ĺźci pokoi i standardĂ„â€šÄąâ€šw (COUNT, SUM, AVG, GROUP BY)."""
     reservations = Reservation.objects.exclude(status__in=POPULARITY_EXCLUDED)
     stats = (
         reservations.values("room_id")
         .annotate(
             count=Count("id"),
-            nights=Sum(RawSQL("(check_out - check_in)", [], output_field=IntegerField())),
+            nights=Sum(RawSQL("(check_out_date - check_in_date)", [], output_field=IntegerField())),
             earnings=Sum("total_price"),
         )
     )
@@ -256,7 +257,7 @@ def room_ranking() -> dict:
         reservations.values("room__category_id", "room__category__name")
         .annotate(
             count=Count("id"),
-            nights=Sum(RawSQL("(check_out - check_in)", [], output_field=IntegerField())),
+            nights=Sum(RawSQL("(check_out_date - check_in_date)", [], output_field=IntegerField())),
             earnings=Sum("total_price"),
         )
     )
@@ -300,7 +301,7 @@ def room_ranking() -> dict:
 
 
 def cancellations_report() -> dict:
-    """Anulowane rezerwacje, nieopĹ‚acone w terminie i nieudane transakcje."""
+    """Anulowane rezerwacje, nieopĂ„Ä…Ă˘â‚¬Ĺˇacone w terminie i nieudane transakcje."""
     cancelled_qs = Reservation.objects.filter(
         Q(status__in=[Reservation.Status.ANULOWANA, Reservation.Status.ODRZUCONA])
         | Q(payments__status=Payment.Status.FAILED)
@@ -328,4 +329,6 @@ def cancellations_report() -> dict:
             .order_by("-created_at")
         ),
     }
+
+
 

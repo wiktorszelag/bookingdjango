@@ -1,33 +1,16 @@
 """Widoki katalogu pokoi i kategorii (publiczny odczyt, zapis dla Managera)."""
 
-from datetime import date
-
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import IsManager
+from apps.core.utils import parse_bool, parse_date
 from apps.reservations.services import rooms_availability_map
 
 from .models import Room, RoomCategory
 from .serializers import RoomCategorySerializer, RoomSerializer
-
-
-def parse_date(value: str, field_name: str) -> date:
-    """Parsuje parametr daty w formacie RRRR-MM-DD."""
-    try:
-        return date.fromisoformat(str(value))
-    except (TypeError, ValueError):
-        from rest_framework.exceptions import ValidationError
-
-        raise ValidationError({field_name: ["Nieprawidłowy format daty (oczekiwano RRRR-MM-DD)."]})
-
-
-def parse_bool(value, default: bool = False) -> bool:
-    if value is None:
-        return default
-    return str(value).strip().lower() in {"1", "true", "yes", "tak", "on"}
 
 
 class RoomListCreateView(APIView):
