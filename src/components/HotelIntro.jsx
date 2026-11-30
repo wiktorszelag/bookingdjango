@@ -8,6 +8,7 @@ export const HotelIntro = ({ onComplete }) => {
   const [activeStar, setActiveStar] = useState(0);
   const [isFadingOut, setIsFadingOut] = useState(false);
 
+  // Stopniowo zwiększa pasek postępu i uruchamia animację zanikania po osiągnięciu 100%
   useEffect(() => {
     const interval = setInterval(() => {
       setProgress((prev) => {
@@ -29,6 +30,7 @@ export const HotelIntro = ({ onComplete }) => {
     return () => clearInterval(interval);
   }, [onComplete]);
 
+  // Zapala kolejne gwiazdki hotelu proporcjonalnie do postępu ładowania
   useEffect(() => {
     if (progress >= 85) setActiveStar(5);
     else if (progress >= 65) setActiveStar(4);

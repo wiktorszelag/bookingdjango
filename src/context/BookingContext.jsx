@@ -180,6 +180,7 @@ export const BookingProvider = ({ children }) => {
   // Motyw kolorystyczny aplikacji ('light' | 'dark') zapisywany w localStorage
   const [theme, setTheme] = useState(() => localStorage.getItem('booking_theme') || 'light');
 
+  // Synchronizuje atrybut data-theme w elemencie <html> oraz zapisuje wybrany motyw w localStorage
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('booking_theme', theme);

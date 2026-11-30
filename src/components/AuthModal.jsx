@@ -47,6 +47,7 @@ export const AuthModal = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Czyści komunikat błędu przy przełączaniu między zakładką logowania i rejestracji
   useEffect(() => {
     setErrorMsg('');
   }, [authModal]);

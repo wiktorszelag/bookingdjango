@@ -215,6 +215,7 @@ export const ReceptionistView = () => {
     return { type: 'occupied', label: `${res.klient.nazwisko} (${res.status === 'ZAMELDOWANA' ? 'W pokoju' : 'Opłacony'})`, res };
   };
 
+  // Generuje listę 7 kolejnych dni (YYYY-MM-DD) począwszy od wybranej daty operacyjnej
   const next7Days = Array.from({ length: 7 }).map((_, i) => {
     const d = new Date(operationalDate);
     d.setDate(d.getDate() + i);
